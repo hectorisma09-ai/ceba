@@ -457,7 +457,8 @@ function revisarDuenos_(d) {
 
 function anotarHistorial_(lista, yo, ahora, nota, grupo) {
   if (!lista.length) return;
-  var h = leer_('historial'), base = Date.now().toString(36);
+  /* El número de cada cambio lleva la hora y además un trozo al azar: así nunca se repite, aunque dos cambios se guarden en el mismo instante. */
+  var h = leer_('historial'), base = Date.now().toString(36) + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
   var nuevas = lista.map(function (x, i) {
     return { id: 'h' + base + '_' + i, fecha: ahora, persona: yo.nombre, perfil: PERFILES[yo.perfil], tabla: x.tabla, reg: x.reg, accion: x.accion,
       antes: x.antes, despues: x.despues, nota: String(x.nota || nota || '').slice(0, 500), grupo: String(grupo || ''), devuelto: null };
