@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ración diaria — Escalera de porcentajes</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{
+  --verde-990:#0D3324;
+  --verde-800:#164733;
+  --verde-600:#2A6B4C;
+  --verde-050:#E4EAE0;
+  --dorado:#C79A2B;
+  --dorado-claro:#E8D08A;
+  --papel:#F1EEE4;
+  --papel-2:#FBF9F3;
+  --tinta:#17201B;
+  --gris:#6E7670;
+  --rojo:#9C3B26;
+  --linea:#CFCBBD;
+  --display:Georgia,"Iowan Old Style","Times New Roman",serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--papel);
+  color:var(--tinta);
+  font-family:var(--sans);
+  font-size:15px;
+  line-height:1.45;
+  -webkit-text-size-adjust:100%;
+}
+.wrap{max-width:1080px;margin:0 auto;padding:0 14px 60px}
+
+/* ---------- Encabezado ---------- */
+.marca{
+  background:var(--verde-990);
+  color:var(--papel-2);
+  border-bottom:3px solid var(--dorado);
+}
+.marca-in{
+  max-width:1080px;margin:0 auto;padding:16px 14px;
+  display:flex;align-items:center;gap:14px;
+}
+.marca-in img{flex:0 0 auto;height:76px;width:auto;display:block}
+.marca-txt{flex:1 1 auto;min-width:0}
+@media (max-width:520px){.marca-in img{height:56px}}
+.marca h1{
+  font-family:var(--display);
+  font-size:22px;line-height:1.1;margin:0;
+  letter-spacing:.04em;text-transform:uppercase;
+}
+.marca p{margin:3px 0 0;font-size:12px;color:var(--dorado-claro);letter-spacing:.12em;text-transform:uppercase}
+
+/* ---------- Bloques ---------- */
+.estado{margin-top:14px;padding:10px 12px;font-size:13px;border-left:4px solid var(--verde-600);background:#fff;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.estado.mal{border-left-color:var(--rojo);background:#F7E9E5}
+.estado .punto{width:10px;height:10px;border-radius:50%;background:var(--verde-600);flex:0 0 auto}
+.estado.mal .punto{background:var(--rojo)}
+.estado b{font-weight:700}
+.bloque{
+  background:var(--papel-2);
+  border:1px solid var(--linea);
+  border-top:3px solid var(--verde-800);
+  padding:16px;
+  margin-top:18px;
+}
+.bloque > h2{
+  font-family:var(--display);
+  font-size:15px;margin:0 0 2px;
+  text-transform:uppercase;letter-spacing:.09em;
+  color:var(--verde-800);
+}
+.pista{font-size:12.5px;color:var(--gris);margin:0 0 14px}
+
+label{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--gris);margin-bottom:4px}
+input,select,textarea{
+  font-family:var(--sans);font-size:15px;color:var(--tinta);
+  background:#fff;border:1px solid var(--linea);border-radius:0;
+  padding:8px 9px;width:100%;
+}
+input[type=number]{font-family:var(--mono);font-variant-numeric:tabular-nums}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--verde-600);outline-offset:1px}
+.fila{display:flex;flex-wrap:wrap;gap:12px}
+.campo{flex:1 1 160px;min-width:130px}
+.campo.corto{flex:0 1 110px}
+
+button{
+  font-family:var(--sans);font-size:13px;letter-spacing:.05em;text-transform:uppercase;
+  background:var(--verde-800);color:var(--papel-2);
+  border:1px solid var(--verde-800);border-radius:0;
+  padding:9px 14px;cursor:pointer;
+}
+button:hover{background:var(--verde-600);border-color:var(--verde-600)}
+button:focus-visible{outline:2px solid var(--dorado);outline-offset:2px}
+button.claro{background:transparent;color:var(--verde-800)}
+button.claro:hover{background:var(--verde-050);color:var(--verde-990)}
+button.peligro{background:transparent;color:var(--rojo);border-color:var(--rojo)}
+button.peligro:hover{background:var(--rojo);color:#fff}
+button.mini{padding:5px 9px;font-size:11.5px}
+.botonera{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+
+/* ---------- Ingredientes ---------- */
+table.ing{width:100%;border-collapse:collapse;margin-top:6px}
+table.ing th{
+  font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--gris);
+  text-align:left;font-weight:600;padding:0 6px 6px 0;
+}
+table.ing td{padding:3px 6px 3px 0;vertical-align:middle}
+table.ing td.acc{width:44px;padding-right:0}
+.suma{
+  margin-top:10px;font-family:var(--mono);font-size:13px;
+  display:flex;align-items:center;gap:10px;
+}
+.chip{display:inline-block;padding:3px 9px;font-family:var(--mono);font-size:12.5px;border:1px solid var(--linea);background:#fff}
+.chip.ok{border-color:var(--verde-600);color:var(--verde-800);background:var(--verde-050)}
+.chip.mal{border-color:var(--rojo);color:var(--rojo);background:#F7E9E5}
+
+/* ---------- Hoja de resultado ---------- */
+#hoja{background:#fff;border:1px solid var(--linea);padding:20px;margin-top:18px}
+.hoja-cab{border-bottom:2px solid var(--verde-990);padding-bottom:12px;margin-bottom:14px;display:flex;gap:14px;align-items:center}
+.hoja-cab img{flex:0 0 auto;height:112px;width:auto;display:block}
+.hoja-cab .tit{flex:1 1 auto;min-width:0;text-align:center}
+@media (max-width:520px){.hoja-cab img{height:74px}.hoja-cab h3{font-size:15px}}
+.hoja-cab h3{font-family:var(--display);font-size:17px;margin:0;text-transform:uppercase;letter-spacing:.05em;color:var(--verde-990)}
+.hoja-cab .sub{font-size:12px;color:var(--gris);margin-top:3px}
+.resumen{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--linea);margin-bottom:16px}
+.dato{flex:1 1 130px;padding:10px 12px;border-right:1px solid var(--linea)}
+.dato:last-child{border-right:0}
+.dato .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--gris)}
+.dato.animales{background:var(--verde-050)}
+.dato.animales .v{font-size:34px;line-height:1.02;font-weight:700}
+.dato.animales .k{color:var(--verde-800)}
+.dato .v{font-family:var(--mono);font-size:23px;font-variant-numeric:tabular-nums;color:var(--verde-990);margin-top:2px}
+.dato .u{font-size:11px;color:var(--gris)}
+.dato.ref{background:var(--verde-050)}
+
+.tabla-env{overflow-x:auto}
+table.esc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.esc th{
+  font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;
+  color:var(--papel-2);background:var(--verde-990);
+  padding:8px 8px;text-align:right;font-weight:600;white-space:nowrap;
+}
+table.esc th.izq{text-align:left}
+table.esc td{
+  font-family:var(--mono);font-size:13.5px;
+  padding:7px 8px;text-align:right;white-space:nowrap;
+  border-bottom:1px solid var(--linea);
+}
+table.esc td.izq{text-align:left;position:relative}
+table.esc td.pct{
+  font-family:var(--display);font-size:16px;color:var(--verde-990);
+  width:74px;text-align:left;
+}
+.barra{position:absolute;left:0;top:0;bottom:0;background:var(--verde-050);z-index:0}
+.pct-txt{position:relative;z-index:1;padding-left:4px}
+table.esc tr.marcada td{background:var(--verde-050);border-bottom-color:var(--verde-600)}
+table.esc tr.cien td{background:#FBF3DC;border-top:2px solid var(--dorado);border-bottom:2px solid var(--dorado)}
+table.esc tr.cien td.pct{color:#8A6A11}
+table.esc td.total{font-weight:700;color:var(--verde-990);border-left:1px solid var(--linea)}
+table.esc td.qq{color:var(--gris);font-size:12px}
+.mezclas{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:18px}
+@media screen and (max-width:820px){.mezclas{grid-template-columns:repeat(2,1fr) !important}}
+@media screen and (max-width:460px){.mezclas{grid-template-columns:1fr !important}}
+.mz{border:2px solid var(--linea);background:#fff;break-inside:avoid}
+.mz-cab{background:var(--verde-990);color:#fff;padding:6px 10px;display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.mz-cab .p{font-family:var(--display);font-size:26px;line-height:1;font-weight:700;letter-spacing:-.01em}
+.mz-cab .p sup{font-size:.5em;margin-left:1px;vertical-align:super}
+.mz-cab .t{font-family:var(--mono);font-size:13.5px;color:rgba(255,255,255,.92);font-weight:700}
+.mz table{width:100%;border-collapse:collapse}
+.mz td{padding:5px 8px;font-size:13px;border-bottom:1px solid #DCD8CC}
+.mz td.n{text-align:left;color:#3A423C;font-size:.82em;line-height:1.15}
+.mz td.q{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:700;color:#000;white-space:nowrap}
+.mz tr:nth-child(even) td{background:#FAF9F5}
+.mz tfoot td{border-top:2px solid var(--verde-990);border-bottom:0;background:#FBF3DC;font-weight:700}
+.mz tfoot td.n{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--gris)}
+.mezcla{margin-top:18px;border:1px solid var(--linea)}
+.mezcla-cab{background:var(--verde-990);color:var(--papel-2);padding:10px 14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.mezcla-cab .niv{font-family:var(--display);font-size:30px;color:var(--dorado);line-height:1}
+.mezcla-cab .txt{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--dorado-claro)}
+.mezcla-cab .tot{font-family:var(--mono);font-size:22px;font-variant-numeric:tabular-nums;margin-left:auto;text-align:right;line-height:1.2}
+.mezcla-cab .tot small{display:block;font-size:11px;color:var(--dorado-claro);font-family:var(--sans);letter-spacing:.08em;text-transform:uppercase}
+table.mix{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;background:#fff}
+table.mix th{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--gris);text-align:right;font-weight:600;padding:8px;border-bottom:1px solid var(--verde-990);white-space:nowrap}
+table.mix th.izq{text-align:left}
+table.mix td{padding:0;border-bottom:1px solid var(--linea);font-family:var(--mono);font-size:14px;text-align:right}
+table.mix td .cel{padding:9px 8px;position:relative;z-index:1}
+table.mix td.nom{text-align:left;font-family:var(--sans);font-size:14px;position:relative;width:38%}
+table.mix td.nom .franja{position:absolute;left:0;top:0;bottom:0;background:var(--verde-050);z-index:0}
+table.mix td.nom .pc{font-family:var(--mono);font-size:11.5px;color:var(--gris);margin-left:6px}
+table.mix td.lb{font-size:16px;font-weight:700;color:var(--verde-990)}
+table.mix td.acum{color:var(--gris);font-size:12.5px;background:#FAF9F5}
+table.mix tfoot td{border-top:2px solid var(--verde-990);border-bottom:0;font-weight:700;color:var(--verde-990);background:#FBF3DC}
+.pie-hoja{margin-top:14px;font-size:11px;color:var(--gris);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--linea);padding-top:8px}
+
+.aviso{background:#FBF3DC;border-left:4px solid var(--dorado);padding:10px 12px;font-size:13px;margin-top:12px}
+.aviso.error{background:#F7E9E5;border-left-color:var(--rojo)}
+
+/* ---------- Modal de exportación ---------- */
+.modal{position:fixed;inset:0;background:rgba(13,51,36,.82);display:none;align-items:flex-start;justify-content:center;padding:18px;overflow:auto;z-index:50}
+.modal.abierto{display:flex}
+.modal-caja{background:var(--papel-2);max-width:820px;width:100%;padding:16px;border-top:3px solid var(--dorado)}
+.modal-caja h3{font-family:var(--display);margin:0 0 4px;font-size:16px;text-transform:uppercase;letter-spacing:.07em;color:var(--verde-990)}
+.modal-caja img{max-width:100%;border:1px solid var(--linea);margin-top:12px;display:block}
+.modal-caja .nota{font-size:12.5px;color:var(--gris);margin:6px 0 0}
+a.enlace{display:inline-block;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--verde-800);border:1px solid var(--verde-800);padding:9px 14px;text-decoration:none;margin-top:12px}
+a.enlace:hover{background:var(--verde-050)}
+
+textarea.respaldo{font-family:var(--mono);font-size:11.5px;height:110px;resize:vertical}
+
+/* ---------- tamaños de letra de la hoja ---------- */
+#hoja.letra-g table.esc td{font-size:17px;padding:10px 9px;font-weight:600}
+#hoja.letra-g table.esc th{font-size:12px;padding:9px}
+#hoja.letra-g table.esc td.pct{font-size:21px}
+#hoja.letra-g .mz td{font-size:16px;padding:8px 10px}
+#hoja.letra-g .mz-cab .p{font-size:25px}
+#hoja.letra-xg table.esc td{font-size:22px;padding:13px 11px;font-weight:700;letter-spacing:-.01em}
+#hoja.letra-xg table.esc th{font-size:13.5px;padding:11px}
+#hoja.letra-xg table.esc td.pct{font-size:27px}
+#hoja.letra-xg table.esc td.qq{font-size:17px}
+#hoja.letra-xg .mz td{font-size:20px;padding:10px 12px}
+#hoja.letra-xg .mz-cab .p{font-size:31px}
+#hoja.letra-xg .mz-cab .t{font-size:16px}
+
+/* rayas y separadores para seguir el renglón con la vista */
+table.esc tbody tr:nth-child(even) td{background:#F4F2EC}
+table.esc td, table.esc th{border-right:1px solid var(--linea)}
+table.esc td:last-child, table.esc th:last-child{border-right:0}
+table.esc td.total{background:#FBF9F3 !important;font-weight:700}
+table.esc tbody tr:nth-child(even) td.total{background:#F3F0E6 !important}
+
+/* ---------- modo compacto: aprovecha la hoja carta ---------- */
+#hoja.compacto{padding:12px}
+#hoja.compacto .hoja-cab{padding-bottom:6px;margin-bottom:8px;gap:12px}
+#hoja.compacto .hoja-cab img{height:96px}
+#hoja.compacto .hoja-cab h3{font-size:15px;letter-spacing:.03em}
+#hoja.compacto .hoja-cab .sub{font-size:10px;margin-top:1px}
+#hoja.compacto .resumen{margin-bottom:8px}
+#hoja.compacto .dato{padding:6px 11px}
+#hoja.compacto .dato .v{font-size:21px}
+#hoja.compacto .dato.animales .v{font-size:31px}
+#hoja.compacto .dato .k,#hoja.compacto .dato .u{font-size:10px}
+#hoja.compacto .aviso{display:none}
+#hoja.compacto .mezclas{gap:7px;margin-top:10px}
+#hoja.compacto .mz td{padding:4px 7px}
+#hoja.compacto .pie-hoja{margin-top:8px;padding-top:5px;font-size:9.5px}
+
+@media print{
+  @page{size:letter landscape;margin:7mm}
+  #hoja table.esc td{font-size:16pt;padding:8pt 6pt;color:#000;font-weight:600}
+  #hoja table.esc th{font-size:10pt;padding:6pt}
+  #hoja table.esc td.pct{font-size:19pt;font-weight:700}
+  #hoja table.esc td.qq{font-size:13pt}
+  #hoja.letra-xg table.esc td{font-size:21pt;font-weight:700;padding:9pt 6pt}
+  #hoja.letra-xg table.esc td.pct{font-size:24pt}
+  #hoja.letra-xg table.esc th{font-size:11pt}
+  #hoja.letra-n table.esc td{font-size:13pt;font-weight:400}
+  #hoja.letra-n table.esc td.pct{font-size:15pt}
+  #hoja .mz td{font-size:13pt;padding:3.5pt 6pt;color:#000;font-weight:700}
+  #hoja .mz td.n{font-size:10pt;font-weight:400}
+  #hoja .mz-cab{padding:3pt 7pt}
+  #hoja .mz-cab .p{font-size:22pt}
+  #hoja .mz-cab .t{font-size:11.5pt}
+  #hoja.letra-xg .mz td{font-size:15.5pt}
+  #hoja.letra-xg .mz td.n{font-size:11pt}
+  #hoja.letra-xg .mz-cab .p{font-size:26pt}
+  #hoja.letra-n .mz td{font-size:11pt}
+  #hoja .mezclas{gap:5pt}
+  #hoja .hoja-cab img{height:78pt}
+  #hoja .hoja-cab h3{font-size:12pt}
+  #hoja .hoja-cab .sub{font-size:8pt}
+  #hoja .resumen .dato .v{font-size:17pt}
+  #hoja .resumen .dato.animales .v{font-size:25pt;font-weight:700}
+  #hoja .resumen .dato .k{font-size:7.5pt}
+  #hoja .resumen .dato .u{font-size:8.5pt}
+  #hoja .resumen{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #hoja .mz{border-width:1.2pt}
+  .mz-cab,.mz tfoot td,table.esc td.pct{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  table.esc thead{display:table-header-group}
+  table.esc tr{page-break-inside:avoid}
+  .mz{page-break-inside:avoid}
+  .tabla-env{overflow:visible !important}
+  table.esc tbody tr:nth-child(even) td{background:#EFEDE6 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .barra{display:none !important}
+  table.esc td, table.esc th{border-right:1px solid #9A968A !important}
+  table.esc td{border-bottom:1px solid #7E7A6E !important}
+  body{background:#fff}
+  .marca,.no-imprimir{display:none !important}
+  .wrap{max-width:none;padding:0}
+  #hoja{border:0;margin:0;padding:0}
+  table.esc th{background:#0D3324 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  table.esc tr.cien td{background:#FBF3DC !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
+</style>
+</head>
+<body>
+
+<header class="marca no-imprimir">
+  <div class="marca-in">
+    <img class="logo-i9" alt="" src="">
+    <div class="marca-txt">
+      <h1>Ración diaria — escalera de porcentajes</h1>
+      <p>Ceba estabulada</p>
+    </div>
+    <img class="logo-toro" alt="" src="">
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div id="estadoGuardado" class="estado no-imprimir"></div>
+
+  <!-- ============ DIETAS ============ -->
+  <section class="bloque no-imprimir">
+    <h2>1 · Dieta</h2>
+    <p class="pista">Guarda cada dieta una sola vez con sus ingredientes y sus libras por animal. Después solo la seleccionas.</p>
+
+    <div class="fila">
+      <div class="campo" style="flex:2 1 260px">
+        <label for="selDieta">Dieta guardada</label>
+        <select id="selDieta"></select>
+      </div>
+      <div class="campo" style="flex:0 0 auto;display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
+        <button class="claro mini" id="btnNueva">Nueva</button>
+        <button class="claro mini" id="btnEditar">Editar</button>
+        <button class="claro mini" id="btnDuplicar">Duplicar</button>
+        <button class="peligro mini" id="btnBorrarDieta">Eliminar</button>
+      </div>
+    </div>
+
+    <div id="editor" style="display:none;margin-top:16px;border-top:1px solid var(--linea);padding-top:14px">
+      <div class="fila">
+        <div class="campo" style="flex:2 1 240px">
+          <label for="inNombre">Nombre de la dieta</label>
+          <input id="inNombre" type="text" placeholder="R1, dieta de finalización…">
+        </div>
+        <div class="campo corto">
+          <label for="inLbAnimal">Lb por animal</label>
+          <input id="inLbAnimal" type="number" step="0.1" min="0" placeholder="27.5">
+        </div>
+      </div>
+
+      <table class="ing">
+        <thead><tr><th style="width:auto">Ingrediente</th><th style="width:110px">% de la dieta</th><th class="acc"></th></tr></thead>
+        <tbody id="tbIng"></tbody>
+      </table>
+
+      <div class="suma">
+        <button class="claro mini" id="btnAgregarIng">+ Ingrediente</button>
+        <span>Suma:</span><span class="chip" id="chipSuma">0.00 %</span>
+      </div>
+
+      <div class="botonera">
+        <button id="btnGuardarDieta">Guardar dieta</button>
+        <button class="claro" id="btnCancelar">Cancelar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CORRAL ============ -->
+  <section class="bloque no-imprimir">
+    <h2>2 · Corral</h2>
+    <p class="pista">Anota los lotes que van a comer esta ración. Se suman todos los animales.</p>
+
+    <div class="fila">
+      <div class="campo"><label for="inFecha">Fecha</label><input id="inFecha" type="date"></div>
+      <div class="campo"><label for="inTurno">Turno o nota</label><input id="inTurno" type="text" placeholder="Mañana, tarde, comederos nuevos…"></div>
+      <div class="campo corto"><label for="inLbAjuste">Lb por animal</label><input id="inLbAjuste" type="number" step="0.1" min="0"></div>
+    </div>
+
+    <table class="ing" style="margin-top:12px">
+      <thead><tr><th style="width:auto">Lote</th><th style="width:120px">Animales</th><th class="acc"></th></tr></thead>
+      <tbody id="tbLotes"></tbody>
+    </table>
+
+    <div class="suma">
+      <button class="claro mini" id="btnAgregarLote">+ Lote</button>
+      <span>Total de animales:</span><span class="chip ok" id="chipAnimales">0</span>
+    </div>
+  </section>
+
+  <!-- ============ ESCALERA ============ -->
+  <section class="bloque no-imprimir">
+    <h2>3 · Escalera</h2>
+    <p class="pista">Rango de porcentajes que quieres ver en la hoja.</p>
+    <div class="fila">
+      <div class="campo corto"><label for="inDesde">Desde %</label><input id="inDesde" type="number" step="1" min="1" value="25"></div>
+      <div class="campo corto"><label for="inHasta">Hasta %</label><input id="inHasta" type="number" step="1" min="1" value="65"></div>
+      <div class="campo corto"><label for="inPaso">Paso %</label><input id="inPaso" type="number" step="1" min="1" value="5"></div>
+      <div class="campo corto">
+        <label for="selQQ">Quintales</label>
+        <select id="selQQ"><option value="si">Mostrar qq</option><option value="no">Solo libras</option></select>
+      </div>
+    </div>
+    <div class="fila" style="margin-top:10px">
+      <div class="campo">
+        <label for="selVista">Qué quieres ver</label>
+        <select id="selVista">
+          <option value="tarjetas">Todas las mezclas, ingrediente y libras</option>
+          <option value="mezcla">Una sola mezcla, con báscula acumulada</option>
+          <option value="tabla">Tabla de la escalera</option>
+          <option value="todo">Todo junto</option>
+        </select>
+      </div>
+      <div class="campo corto">
+        <label for="selNivel">Mezcla del</label>
+        <select id="selNivel"></select>
+      </div>
+      <div class="campo corto">
+        <label for="selDec">Decimales</label>
+        <select id="selDec">
+          <option value="2">Dos decimales</option>
+          <option value="1">Un decimal</option>
+          <option value="0">Sin decimales</option>
+        </select>
+      </div>
+      <div class="campo corto">
+        <label for="selFila">Mezclas por fila</label>
+        <select id="selFila">
+          <option value="3">3 por fila</option>
+          <option value="4">4 por fila</option>
+          <option value="5">5 por fila</option>
+        </select>
+      </div>
+      <div class="campo corto">
+        <label for="selLetra">Letra al imprimir</label>
+        <select id="selLetra">
+          <option value="xg">Extra grande</option>
+          <option value="g">Grande</option>
+          <option value="n">Normal</option>
+        </select>
+      </div>
+    </div>
+    <div class="botonera">
+      <button id="btnPNG">Guardar imagen</button>
+      <button id="btnPDF">Guardar PDF</button>
+      <button class="claro" id="btnImprimir">Imprimir</button>
+    </div>
+    <div id="avisoLib"></div>
+    <p class="pista" style="margin-top:10px">Si el navegador te bloquea la descarga, abre este archivo directamente (fuera de la vista previa) o usa Imprimir → Guardar como PDF.</p>
+  </section>
+
+  <!-- ============ HOJA ============ -->
+  <div id="hoja"></div>
+
+  <!-- ============ RESPALDO ============ -->
+  <section class="bloque no-imprimir">
+    <h2>Respaldo en archivo</h2>
+    <p class="pista">Esta es la forma segura de no perder nada. Baja el archivo de respaldo cuando cambies algo y guárdalo en tus Archivos o en el Drive. Si el navegador se limpia o cambias de equipo, lo abres de nuevo aquí y todo vuelve.</p>
+    <div class="botonera" style="margin-top:0">
+      <button id="btnBajarResp">Bajar respaldo</button>
+      <button class="claro" id="btnAbrirResp">Abrir respaldo</button>
+      <input type="file" id="fileResp" accept=".json,application/json" style="display:none">
+    </div>
+    <details style="margin-top:14px">
+      <summary style="cursor:pointer;font-size:12.5px;color:var(--gris)">Copiar y pegar el respaldo como texto</summary>
+      <p class="pista" style="margin-top:8px">Sirve para mandarlo por WhatsApp o correo a otro equipo.</p>
+      <textarea class="respaldo" id="txtRespaldo"></textarea>
+      <div class="botonera">
+        <button class="claro" id="btnCopiar">Copiar texto</button>
+        <button class="claro" id="btnRestaurar">Restaurar desde el texto</button>
+      </div>
+    </details>
+  </section>
+</div>
+
+<!-- Modal -->
+<div class="modal no-imprimir" id="modal">
+  <div class="modal-caja">
+    <h3 id="modalTit">Imagen lista</h3>
+    <p class="nota" id="modalNota"></p>
+    <div id="modalCuerpo"></div>
+    <div class="botonera"><button class="claro" id="btnCerrarModal">Cerrar</button></div>
+  </div>
+</div>
+
+<script>
+/* ---------------- logos de la finca ---------------- */
+var LOGO_TORO = 'data:image/png;base64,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';
+var LOGO_I9   = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAADICAMAAACahl6sAAAAflBMVEXZmxvyqgpnZSYpSCvZmxzdnRuuhx+xcQePeCL+fwCtoAl4dwkDCTn/AABtZyWFciK0iR4AAGKwhx8pXScAAP9hYiZ/Hx//0BkALzAAVVWLeCUAAAAMOi7rpRvhnhv//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcLehPAAAAIHRSTlPiDP//WKD5B/4CDAcPAVFkTwWwEAGOAwX/A5YA//38ASuxStEAAA1iSURBVHja7Z2LmqMoFoDBGwKxklR1z+wurbz/Wy5XowiKiomZCV/3pDpTufweDpwbR8D+IQN8QD4gH5APyAfkA3IgCMdiIPzuIJD3P70zCJUAcnwR8RN+WxDMLgVoxejaFtzujLwpCGZQYZgB4LllAmY4jDTsA2T8LUH+q+UB5DAywc37gUBWqC+f5XJkCqVg6B1BSvnd8z965HJulYQgRIhayCB6DCL/QvdpgrF9Ug+C9QNtng9S/7GjFmpSpvpQscUS/iQQzoD46tkIBHyJcb0Vanw9xlX+p5g8TYj5VTNuRD9CqncpCPkzQO5TkJWjC72iK8sCql0pIcsaiaQdQNBIFtI8GSTh6GVlWZ4IkukNJcWwMJ1h+RGfBp8GkiccWVZXoDcY5BxLYF4Hd/YLaMEAJPUQNFXXz7KyQIyTtwTRMEowWixCKmZdPnZqHcdixSJRUPOuIIrFegslYdsN7NeDyCURGKkUeLPSB0EuTwR5oAj3jeP3lUiPonyFbUI5DcifvNYk5Taf+jwgAqWyQuH8rUGkIaQ0pdwQfIo1458lFK0p5fpAR+yqlcbKikDRZjaga8NosVOrakG3dwgDuqqzLF+cXjqMxg+RSJXQo5I4+fxCrEjQETpSJfKogPWpQJ3NKcrq0Gb81ErpIGrjHQTlUrXdWpJ4kK6tfv/+/XW9XW/wWsDbrRB/ILwV18Bw/o+MtvzPelTWEamykEwkCaL8EJDv/Z71/XKh1+/vgYPoR9EkJYuPssQruwThYs8Vg4g/hMi/6wbmPc7Xt81YtHUe1JMyfnLFK7sESZC3olTbH/fLtU++ZEGSIvoj56dWNXrbMl0Cjsor/UCpPELJ21UkC0HsbLjfFkkziVKRL1+lQclCOyOM/NAQCGJIvY+cwHlea7MhdeBZvt+XWcY8QlEkHcJ0D4gVicr0tG16gfRiuRRaKCD32F1q6UK7QDhHoA9uSo1MpCENhipPwvsUH0MgNL3Uxhh3AcGM3FE52I6TyIPDwZtA2NjssfmgCUneSRISswiD2RlclCZcKxwEuhtDSQFBnSSBrI+Tiq+p8+BTkkzOiai5MFcwIBd8KsYPpQlKH1TcvSi7QVpBSIQYFCP9zKMmXdRsWCjhsG8A9+bYxbW4FOXYaNRxUrNIwgCJEhVcXjCXimoaKZL96UtoZs8gi2XjpDrnjayiZNPJJRWU7AVJM6C64MZ4r+paGME2fF0aEiGx73aYSB6tXMt28FNAiEraa1vX+iA6fK0NH0tSKnPFty2WiyIBT5GH4XDs3LyyJEbjhdiE1Grftgg5fTkI10UUQSOkX5Qoo8CjJnmUQb8DpIl7Ts0rv1nY73iUGtERpUW5RyRkIaqyFYSGFmQE3c0Ihjl6DYCDSdi5apLFFMKAzcupLnd0Bjf7aNAf8JAIypvVZSR/exLhlAsXWJhb20AoQ0Ug+SxTtIOPxA2Ss6cOh7H0t4TWhFRVYsADC+cXri0gDWXlTLRnlBdQl9j9YtOJ09uFXpEY/zQ5iJgtoA2UdKjt+mFRUEa6pWA4GNrWFCOPvquSHsSatCCaYzYo2qfPkNBer8/kTBxw58NXTESyrO7rQcw0buvMW9UwrrWTqj7WkKwSI3O/ZdfPrUY5dO5kBItbCdgikNllqBpeYK5AMjdrMH41GF1upPfPbCo12jQpQf5SgaLwMmQuMNX7o9qr85F7oYz4zNGAh/OkROLuJbkOqKCkOoIWcllArULETMNuqLl5v0QA53IPvECsTbPcedMF/2o1CGewnQXJ9Weihz49QHRYxJ2aat48LBDvJ2ip4aQgyxKZBSmZm57MVPjqsbhiPJ1bZk9MObWahXyvmc7YN7UkSKEXgGryisYx+3PPu8KEIGavzsOr1uNrNQx1Q2VXGxujCyBUGsHutQILIan1INzY2pkaAx79ROWYs6Pl1zjgt3kQxv+aLoyVmpUo9c7eLz6ZE+/Q0U9oLWB3Q1S/gxyJSB0ZGSB6q5oqCZgxUjaACA8DmKDOqMausnvEwyqfmCiZWbYcEHmxuesbj2dvps2tpEYjt0Go8US2+VIwmMpUavu47BZMXjjeEO0C7GzuwzUkmT9CdTC184AIf4QOZzJ0zfjK7IljUboW4XSJV6b8Lawk2xwrad1efoALIr7PhY0LYozzOuYdrWT2KxJnZXS1fWFv3+qzE3FpfCAMIu7MQxWtyp3KBuA3zgb47pZYtbPh7O1RFEq9IK7ssQ4+AKe0tHbUeJyHRmqFBh4jBaUH4SwKpI+MjDfqfPZSm2Vrsv4eIpFYEDW55myBqYrI4IZ//Q0Ht3YE6Nxa7RCIcMMDaZzetBcbBJ+Y2E48e2FHBNsFQiIl8jjR6K0MqN3tUNMDl1yBXI4AgW0kiJg2Nt/pKQgKWIN+kHDgdIeO0MippVYhpSc6t1ONTU3xKuGM0EUQtd3AI0Bild3YAtdBxip3QlYeywMEbJQXg8gV1Rxhdkz40IbtnVpnAJHr66/rN2hdN1fNLP5GIDqEf3Vmlo68eV50ZhBZMuDxqfym4KlB/Es2wD4n49QgsJFG7SA8krdB2/zUIMgNBCmB/M2bNwOZWDX5TNnRuVetYuxl6BCY/7AIcEN0Z5IImggk+AphWvvDKCcAkW7faBNRGkJ9jSS4E2o90vpdDwIdVc/CAuFO8PtIf2Q1yCQvqgTi7+xxahDshA+zmcJLDdKdE4TTUWRamb0gEEzAKlDuBh/AMT77ShDkCKQelW74Ii/eKAp6NUiD/x4JZFxMEwNSnwPEJJ3z0VkEEqoW90Ua62NCpitBTM65jiyx1iDTTM/rQbD6Zr1ATF0ymrcuV+XekoJI7aUBkKFAVCeiFoaPIXhA8ueCBDIxVNq9D4GApdp9T+Y419VQ9LUgJt8+Pk0B5zzJbhoxFTskfNI+sgBippayscDPTKMKGLJQLmlziOtBGOdqOtWDE0d43nFpPatvmTTPvgkEKZtDqrsukJ0/fwA9mbfqHCDCFLmZg04Rp2p8XQHSVz5sA9FuVde27fI5QC4N/ta7aOHkIBgGQNxkqGOkqAMKl/mTq8hbL6BO66dW9gbq+IAHhLFQWSsx+Z7FPgiuK/mwfXFiEPE9YAmAp/IBqD5mQZsWFcUNLvbVaRBYretHlHCETWB9QZfOtBBPAceirm8qqiHQFjBPMlZ9Y5PASyFaPq3lc0bGJbWJQMigzMkrEaEqzY4em5hPZ1a2WIq9pfAM+gvP8kfhGdjRv9WUSmTrVGR7AXMebmzSLZTozg/fsYBh5WoykKXiTKOXZJ9Aal+NKX4uSN12O87w603EKV/WMyvxsYsokM1dFagT/hp6h4i9kUSwTwPNzKJPBql2gKhzMJPTYpW3XGUvyFIBc7anWTOa1NtZy/eW/NRbv4/4O0/p9hCENds03bNk2QU9+TlEPntUbE87Aq4ruxxp5+Cgk6EcQ9CGDovJyBsoN27saumd6F8d1S4BbFpZ4OxpsRJivo3Ddy40srfMxgLmSwFAqLHy9q2wCJ7UXe5/tgjS8KZp+NSzYpR8OeP69YVkh1i+UdFvvspHZWZFrOYLIH3TB9cTR8ErtLExNO4DRhuOTi+BSP1Cqms9m7bhEHvXoNs90Y8Y863z6go8CqJz8eXOLhzw0TgDFIfe7ILbJgSVt1fNYnuBeRA4WpxAcdxdYWSPDj9HFt1zZ+7+I0U7bB6Usr3WWByI4dLPoZZef3FENIhycJz9uoHHiMNIvjqkCZLxaLVJZT1xfAQGMS1T6j/bOweFQcwRump0WBgmnlxiUjFcBHueZeb2LXQPCBynk205aMIbDlF5dyxVC9z5u9DpFPZtZ+u2yQm6etltjhaEsHJVGBsWYKYvIGjXeGggNpCsQDjBgcEpll05VBtHrh/7f+p/UAwhlQ/2E4reG/B2alQNqQCJbTm5DiTJnLpAQopyqXdm3bar7tS0CiTubhZVJf9W+kc7VKcR2z+tG9zvAmThMN+if7sVJGmD2dleubUJhsfr5AqQ/S2Y+1bM2uipgm1ys/UOczwIaJM2YZ5rKV1vcPyjQbI6SzNkV+z5ttiV2llWGqnRIM/suN6t2AhPC5KBLfI4H0hmk3drrbpzgZi7KwCyPuJ6KpDMFhRssLJPBPK4A8mWe6mcBsTes0NMq033jzwJiAriq2lFNyYkTgHSY8gurRtdnteDDG5lJcQBt/Z/fTGICWvo+6ShPV2FXwci710H+n65nQzi77ix2BqjMeUQnlY3uFcEUNKgjD0BJKkZP76/o7z33k6MFzlWD+dKUpDZLMXJXd2+v7e6z3iKW6CuAumqTffWLH3P9TdyRZSlGOuiKBc57nf9cNGP5h/9433wtHrqF7s/nhM/3X/9Es/ptMjxt6NNGdfi3pwewknvObEO5Ieys46VEiFvCTLKeYMDc1bHghTDJu7/2VXz80oQprvVttWg5qclDX8/EJPpaeWGDmxe97wCmcnqkmE1k6r5+TmvhizcSKUY1fxcOH9PECETYrtfg/K24+a9rwaRi+1FlaJIGxsz9rYgjPZaAQl7ZxCVgpWjYezdQd5lfEA+IB+QD8gH5APyAfmAfEA+IP8ekP8DpKGK2SwIACYAAAAASUVORK5CYII=';
+
+/* ---------------- almacenamiento (con respaldo en memoria) ---------------- */
+var memoria = {};
+var GUARDA_OK = (function(){
+  try{ localStorage.setItem('__p','1'); localStorage.removeItem('__p'); return true; }catch(e){ return false; }
+})();
+var ultimoGuardado = null;
+function guardar(k,v){
+  try{ localStorage.setItem(k,v); ultimoGuardado=new Date(); }
+  catch(e){ memoria[k]=v; GUARDA_OK=false; }
+  pintarEstado();
+}
+function leer(k){ try{ var v=localStorage.getItem(k); return v===null?(memoria[k]||null):v; }catch(e){ return memoria[k]||null; } }
+function pintarEstado(){
+  var e=$('estadoGuardado'); if(!e) return;
+  if(GUARDA_OK){
+    var hora = ultimoGuardado ? ultimoGuardado.toLocaleTimeString('es-PA',{hour:'2-digit',minute:'2-digit'}) : '—';
+    e.className='estado no-imprimir';
+    e.innerHTML='<span class="punto"></span><span><b>Guardando en este navegador.</b> Última vez: '+hora+' · '+estado.dietas.length+' dieta(s). Aun así, baja el respaldo de vez en cuando.</span>';
+  } else {
+    e.className='estado mal no-imprimir';
+    e.innerHTML='<span class="punto"></span><span><b>Este navegador NO está guardando.</b> Lo que anotes se pierde al cerrar. Descarga este archivo y ábrelo directo en Safari o Chrome, y usa Bajar respaldo antes de salir.</span>';
+  }
+}
+
+var CLAVE='racion_escalera_v1';
+
+/* ---------------- dieta precargada: viene dentro del archivo ---------------- */
+var PRE_DIETAS = [
+  { id:'pre_r3_v1', nombre:'R3', lbPorAnimal:27.5, ingredientes:[
+    {nombre:'Maíz Molido',            pct:42.00},
+    {nombre:'Pulidura de Arroz',      pct:15.50},
+    {nombre:'Coquito',                pct:7.70},
+    {nombre:'Gallinaza',              pct:5.50},
+    {nombre:'Soya',                   pct:4.50},
+    {nombre:'Núcleo Engorda N Plus',  pct:2.65},
+    {nombre:'Bicarbonato',            pct:0.80},
+    {nombre:'Sal',                    pct:0.80},
+    {nombre:'Secuestrante',           pct:0.25},
+    {nombre:'Melaza',                 pct:7.00},
+    {nombre:'Paca',                   pct:13.30}
+  ]}
+];
+
+var estado = { dietas:[], dietaActiva:null, lotes:[{nombre:'Lote 1',animales:0}], fecha:'', turno:'', lbAjuste:null, desde:25, hasta:65, paso:5, qq:'si', vista:'tarjetas', nivel:null, dec:2, letra:'xg', porFila:4 };
+var editando = null; // objeto dieta en edición
+
+function cargar(){
+  var raw = leer(CLAVE);
+  if(raw){ try{ var d=JSON.parse(raw); for(var k in d){ estado[k]=d[k]; } }catch(e){} }
+  if(!estado.lotes || !estado.lotes.length) estado.lotes=[{nombre:'Lote 1',animales:0}];
+  if(!estado.fecha) estado.fecha = new Date().toISOString().slice(0,10);
+  if(estado.vista==='ambas'||!estado.vista) estado.vista='tarjetas';
+  if(!estado.decOK){ estado.dec=2; estado.letra='xg'; estado.decOK=1; }
+  if(!estado.porFila) estado.porFila=4;
+  /* siembra las dietas precargadas una sola vez: si luego las borras, no vuelven */
+  if(!estado.preCargadas){
+    for(var q=0;q<PRE_DIETAS.length;q++){
+      var yaEsta=false;
+      for(var w=0;w<estado.dietas.length;w++){ if(estado.dietas[w].id===PRE_DIETAS[q].id) yaEsta=true; }
+      if(!yaEsta) estado.dietas.push(JSON.parse(JSON.stringify(PRE_DIETAS[q])));
+    }
+    estado.preCargadas=1;
+  }
+  if(!estado.dietaActiva && estado.dietas.length) estado.dietaActiva=estado.dietas[0].id;
+}
+function persistir(){ guardar(CLAVE, JSON.stringify(estado)); pintarRespaldo(); }
+
+/* ---------------- utilidades ---------------- */
+function num(x){ var n=parseFloat(x); return isNaN(n)?0:n; }
+function fmt(n,d){ d = (d===undefined)?2:d; return n.toLocaleString('es-PA',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+/* libras según los decimales que el usuario escogió */
+function flb(n){ return fmt(n, num(estado.dec)); }
+function id(){ return 'd'+Date.now()+Math.floor(Math.random()*1000); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function $(x){ return document.getElementById(x); }
+function dietaActiva(){ for(var i=0;i<estado.dietas.length;i++){ if(estado.dietas[i].id===estado.dietaActiva) return estado.dietas[i]; } return null; }
+
+/* ---------------- catálogo de dietas ---------------- */
+function pintarSelector(){
+  var s=$('selDieta'), h='';
+  if(!estado.dietas.length){ h='<option value="">— Todavía no hay dietas guardadas —</option>'; }
+  else { for(var i=0;i<estado.dietas.length;i++){ var d=estado.dietas[i];
+    h+='<option value="'+d.id+'"'+(d.id===estado.dietaActiva?' selected':'')+'>'+esc(d.nombre)+' — '+fmt(num(d.lbPorAnimal),1)+' lb/animal</option>'; } }
+  s.innerHTML=h;
+}
+function abrirEditor(d){
+  editando = d;
+  $('editor').style.display='block';
+  $('inNombre').value = d.nombre||'';
+  $('inLbAnimal').value = d.lbPorAnimal||'';
+  pintarIngredientes();
+}
+function cerrarEditor(){ editando=null; $('editor').style.display='none'; }
+
+function pintarIngredientes(){
+  if(!editando) return;
+  var t=$('tbIng'), h='', suma=0;
+  for(var i=0;i<editando.ingredientes.length;i++){
+    var ing=editando.ingredientes[i]; suma+=num(ing.pct);
+    h+='<tr>'
+     + '<td><input type="text" data-ing-nom="'+i+'" value="'+esc(ing.nombre)+'" placeholder="Maíz molido, melaza, pollinaza…"></td>'
+     + '<td><input type="number" step="0.01" min="0" data-ing-pct="'+i+'" value="'+(ing.pct===''?'':ing.pct)+'"></td>'
+     + '<td class="acc"><button class="peligro mini" data-ing-del="'+i+'" title="Quitar ingrediente">×</button></td>'
+     + '</tr>';
+  }
+  t.innerHTML=h;
+  var c=$('chipSuma');
+  c.textContent = fmt(suma)+' %';
+  c.className = 'chip '+(Math.abs(suma-100)<0.01?'ok':'mal');
+}
+
+/* ---------------- lotes ---------------- */
+function pintarLotes(){
+  var t=$('tbLotes'), h='', total=0;
+  for(var i=0;i<estado.lotes.length;i++){
+    var L=estado.lotes[i]; total+=num(L.animales);
+    h+='<tr>'
+     + '<td><input type="text" data-lote-nom="'+i+'" value="'+esc(L.nombre)+'" placeholder="Lote 1"></td>'
+     + '<td><input type="number" step="1" min="0" data-lote-an="'+i+'" value="'+(L.animales===''?'':L.animales)+'"></td>'
+     + '<td class="acc"><button class="peligro mini" data-lote-del="'+i+'" title="Quitar lote">×</button></td>'
+     + '</tr>';
+  }
+  t.innerHTML=h;
+  $('chipAnimales').textContent = total.toLocaleString('es-PA');
+}
+function totalAnimales(){ var t=0; for(var i=0;i<estado.lotes.length;i++) t+=num(estado.lotes[i].animales); return t; }
+
+/* ---------------- hoja de resultado ---------------- */
+function niveles(){
+  var desde=num(estado.desde), hasta=num(estado.hasta), paso=num(estado.paso);
+  if(paso<=0) paso=5;
+  if(hasta<desde){ var tmp=desde; desde=hasta; hasta=tmp; }
+  var filas=[], p;
+  for(p=desde; p<=hasta+0.0001; p+=paso) filas.push(Math.round(p*100)/100);
+  if(desde<=100 && hasta>=100 && filas.indexOf(100)===-1) filas.push(100);
+  filas.sort(function(a,b){return a-b;});
+  return filas;
+}
+function pintarNiveles(){
+  var filas=niveles(), sel=$('selNivel'), h='';
+  for(var i=0;i<filas.length;i++) h+='<option value="'+filas[i]+'">'+fmt(filas[i],0)+' %</option>';
+  sel.innerHTML=h;
+  var actual = num(estado.nivel);
+  if(filas.indexOf(actual)===-1){ actual = filas.length?filas[Math.floor(filas.length/2)]:0; estado.nivel=actual; }
+  sel.value=String(actual);
+}
+
+/* color propio para cada porcentaje: verde en los bajos, dorado/ámbar en los altos */
+function colorPct(pc, minP, maxP){
+  var t = (maxP>minP) ? (pc-minP)/(maxP-minP) : 0.5;
+  var hue = 152 - t*114;          /* 152 verde  ->  38 ámbar */
+  var sat = 42 + t*30;
+  var luz = 24 + t*10;
+  return {fondo:'hsl('+hue.toFixed(0)+','+sat.toFixed(0)+'%,'+luz.toFixed(0)+'%)',
+          suave:'hsl('+hue.toFixed(0)+',48%,92%)',
+          borde:'hsl('+hue.toFixed(0)+',45%,42%)'};
+}
+
+function pintarHoja(){
+  var d = dietaActiva();
+  var hoja = $('hoja');
+  pintarNiveles();
+
+  if(!d){
+    hoja.innerHTML = '<div class="aviso">Guarda una dieta arriba y aquí sale la hoja con la escalera de porcentajes.</div>';
+    return;
+  }
+  var animales = totalAnimales();
+  var lbAnimal = (estado.lbAjuste!==null && estado.lbAjuste!=='') ? num(estado.lbAjuste) : num(d.lbPorAnimal);
+  var base = lbAnimal * animales;
+
+  var ings = d.ingredientes.filter(function(x){ return String(x.nombre).trim()!=='' || num(x.pct)>0; });
+  var sumaPct = 0, maxPct = 0;
+  for(var i=0;i<ings.length;i++){ sumaPct+=num(ings[i].pct); if(num(ings[i].pct)>maxPct) maxPct=num(ings[i].pct); }
+  var verQQ = estado.qq==='si';
+  var vista = estado.vista||'tarjetas';
+  var filas = niveles();
+
+  var lotesTxt = estado.lotes.filter(function(L){return num(L.animales)>0;})
+                  .map(function(L){ return esc(L.nombre)+' ('+num(L.animales)+')'; }).join('  ·  ') || 'sin animales anotados';
+  var fechaTxt = estado.fecha ? estado.fecha.split('-').reverse().join('/') : '';
+
+  var h = '';
+  h += '<div class="hoja-cab">'
+     +   '<img src="'+LOGO_I9+'" alt="">'
+     +   '<div class="tit"><h3>'+esc(d.nombre)+'</h3>'
+     +     '<div class="sub">'+lotesTxt + (estado.turno?'  ·  '+esc(estado.turno):'') +'</div>'
+     +     '<div class="sub" style="font-family:var(--mono)">'+fechaTxt+'</div></div>'
+     +   '<img src="'+LOGO_TORO+'" alt="">'
+     + '</div>';
+
+  h += '<div class="resumen">'
+     +   '<div class="dato animales"><div class="k">Animales</div><div class="v">'+animales.toLocaleString('es-PA')+'</div><div class="u">cabezas</div></div>'
+     +   '<div class="dato"><div class="k">Ración 100 %</div><div class="v">'+fmt(lbAnimal,1)+'</div><div class="u">lb por animal</div></div>'
+     +   '<div class="dato ref"><div class="k">Ración 100 % del corral</div><div class="v">'+fmt(base,1)+'</div><div class="u">lb'+(verQQ?'  ·  '+fmt(base/100)+' qq':'')+'</div></div>'
+     +   '<div class="dato"><div class="k">Ingredientes</div><div class="v">'+ings.length+'</div><div class="u">suma '+fmt(sumaPct)+' %</div></div>'
+     + '</div>';
+
+  if(Math.abs(sumaPct-100)>0.01){
+    h += '<div class="aviso error">Los ingredientes suman '+fmt(sumaPct)+' %, no 100 %. Las libras salen repartidas con esos mismos porcentajes.</div>';
+  }
+  if(animales<=0){
+    h += '<div class="aviso">Anota cuántos animales hay en el corral para que salgan las libras totales.</div>';
+  }
+
+  /* ---- todas las mezclas lado a lado: ingrediente y libras ---- */
+  if(vista==='tarjetas' || vista==='todo'){
+    h += '<div class="mezclas" style="grid-template-columns:repeat('+num(estado.porFila)+',1fr)">';
+    var minF = filas.length?filas[0]:0, maxF = filas.length?filas[filas.length-1]:100;
+    for(var f=0;f<filas.length;f++){
+      var pcT = filas[f], fkT = pcT/100, totT = base*fkT, acT = 0;
+      var col = colorPct(pcT, minF, maxF);
+      h += '<div class="mz" style="border-color:'+col.borde+'">'
+         +   '<div class="mz-cab" style="background:'+col.fondo+'">'
+         +     '<span class="p">'+fmt(pcT,0)+'<sup>%</sup></span>'
+         +     '<span class="t">'+flb(totT)+' lb</span></div>'
+         +   '<table><tbody>';
+      for(var i=0;i<ings.length;i++){
+        var lbT = totT*num(ings[i].pct)/100; acT += lbT;
+        h += '<tr><td class="n">'+esc(ings[i].nombre||('Ing. '+(i+1)))+'</td>'
+           + '<td class="q">'+flb(lbT)+'</td></tr>';
+      }
+      h += '</tbody><tfoot><tr><td class="n" style="color:'+col.borde+'">Total</td>'
+         + '<td class="q">'+flb(acT)+'</td></tr></tfoot>'
+         + '</table></div>';
+    }
+    h += '</div>';
+  }
+
+  /* ---- hoja de mezcla: un solo nivel, ingrediente por ingrediente ---- */
+  if(vista==='mezcla' || vista==='todo'){
+    var nv = num(estado.nivel), fk = nv/100, totNv = base*fk;
+    h += '<div class="mezcla">'
+       +   '<div class="mezcla-cab">'
+       +     '<span class="niv">'+fmt(nv,0)+' %</span>'
+       +     '<span class="txt">Mezcla del día<br>'+fmt(lbAnimal*fk)+' lb por animal</span>'
+       +     '<span class="tot">'+fmt(totNv,1)+' lb<small>'+fmt(totNv/100)+' qq en total</small></span>'
+       +   '</div>'
+       +   '<table class="mix"><thead><tr>'
+       +     '<th class="izq">Ingrediente</th><th>Libras</th>'
+       +     (verQQ?'<th>qq</th>':'')
+       +     '<th>Báscula acumulada</th></tr></thead><tbody>';
+    var acum=0;
+    for(var i=0;i<ings.length;i++){
+      var lb = totNv*num(ings[i].pct)/100; acum += lb;
+      var w = maxPct>0 ? Math.max(2,(num(ings[i].pct)/maxPct)*100) : 0;
+      h += '<tr>'
+         +   '<td class="nom"><span class="franja" style="width:'+w+'%"></span>'
+         +     '<span class="cel">'+esc(ings[i].nombre||('Ing. '+(i+1)))+'<span class="pc">'+fmt(num(ings[i].pct))+' %</span></span></td>'
+         +   '<td class="lb"><span class="cel">'+flb(lb)+'</span></td>'
+         +   (verQQ?'<td class="qq"><span class="cel">'+fmt(lb/100)+'</span></td>':'')
+         +   '<td class="acum"><span class="cel">'+fmt(acum,1)+'</span></td>'
+         + '</tr>';
+    }
+    h += '</tbody><tfoot><tr>'
+       +   '<td class="nom"><span class="cel">Total de la mezcla</span></td>'
+       +   '<td><span class="cel">'+fmt(acum)+'</span></td>'
+       +   (verQQ?'<td><span class="cel">'+fmt(acum/100)+'</span></td>':'')
+       +   '<td><span class="cel">'+fmt(acum,1)+'</span></td>'
+       + '</tr></tfoot></table></div>';
+  }
+
+  /* ---- tabla de la escalera ---- */
+  if(vista==='tabla' || vista==='todo'){
+    h += '<div class="tabla-env" style="margin-top:18px"><table class="esc"><thead><tr>'
+       + '<th class="izq">%</th><th>Lb / animal</th>';
+    for(var i=0;i<ings.length;i++){
+      h += '<th>'+esc(ings[i].nombre||('Ing. '+(i+1)))+'<br><span style="font-weight:400;opacity:.75">'+fmt(num(ings[i].pct),1)+' %</span></th>';
+    }
+    h += '<th>Total lb</th>' + (verQQ?'<th>qq</th>':'') + '</tr></thead><tbody>';
+
+    var maxP = filas.length?filas[filas.length-1]:100;
+    for(var f=0;f<filas.length;f++){
+      var pc = filas[f];
+      var factor = pc/100;
+      var esCien = Math.abs(pc-100)<0.001;
+      var esNivel = Math.abs(pc-num(estado.nivel))<0.001;
+      var ancho = Math.min(100, (pc/maxP)*100);
+      var colE = colorPct(pc, filas[0], maxP);
+      h += '<tr'+(esCien?' class="cien"':(esNivel?' class="marcada"':''))+'>'
+         + '<td class="izq pct" style="background:'+colE.fondo+';color:#fff">'
+         +   '<span class="pct-txt">'+fmt(pc,0)+' %</span></td>'
+         + '<td>'+fmt(lbAnimal*factor,1)+'</td>';
+      for(var i=0;i<ings.length;i++){
+        h += '<td>'+flb(base*factor*num(ings[i].pct)/100)+'</td>';
+      }
+      h += '<td class="total">'+flb(base*factor)+'</td>';
+      if(verQQ) h += '<td class="qq">'+fmt(base*factor/100)+'</td>';
+      h += '</tr>';
+    }
+    h += '</tbody></table></div>';
+  }
+
+  h += '<div class="pie-hoja"><span>Las libras de cada ingrediente salen del porcentaje que tiene dentro de la dieta.</span>'
+     + '<span>Ceba estabulada · hoja generada el '+new Date().toLocaleDateString('es-PA')+'</span></div>';
+
+  hoja.className = 'letra-'+(estado.letra||'g');
+  hoja.innerHTML = h;
+}
+
+function pintarTodo(){ pintarSelector(); pintarLotes(); pintarHoja(); }
+
+/* ---------------- respaldo ---------------- */
+function paqueteRespaldo(){
+  return JSON.stringify({app:'racion-escalera', v:1, fecha:new Date().toISOString(),
+    dietas:estado.dietas, lotes:estado.lotes, turno:estado.turno,
+    desde:estado.desde, hasta:estado.hasta, paso:estado.paso, qq:estado.qq, vista:estado.vista}, null, 1);
+}
+function pintarRespaldo(){ var t=$('txtRespaldo'); if(t) t.value = paqueteRespaldo(); }
+function aplicarRespaldo(txt){
+  var d = JSON.parse(txt);
+  if(!d || !d.dietas) throw new Error('formato');
+  if(!confirm('Esto reemplaza lo que hay ahora por el respaldo ('+d.dietas.length+' dieta(s)). ¿Sigo?')) return false;
+  estado.dietas = d.dietas;
+  if(d.lotes && d.lotes.length) estado.lotes = d.lotes;
+  ['turno','desde','hasta','paso','qq','vista'].forEach(function(k){ if(d[k]!==undefined) estado[k]=d[k]; });
+  estado.dietaActiva = estado.dietas.length?estado.dietas[0].id:null;
+  estado.lbAjuste = null;
+  persistir();
+  $('inTurno').value=estado.turno||'';
+  $('inDesde').value=estado.desde; $('inHasta').value=estado.hasta; $('inPaso').value=estado.paso;
+  $('selQQ').value=estado.qq; $('selVista').value=estado.vista||'tarjetas';
+$('selDec').value=String(estado.dec===undefined?2:estado.dec);
+$('selLetra').value=estado.letra||'xg';
+$('selFila').value=String(estado.porFila||4);
+  var da=dietaActiva(); if(da) $('inLbAjuste').value=da.lbPorAnimal;
+  pintarTodo();
+  return true;
+}
+
+/* ---------------- eventos ---------------- */
+$('btnNueva').onclick=function(){ abrirEditor({id:id(), nombre:'', lbPorAnimal:'', ingredientes:[{nombre:'',pct:''},{nombre:'',pct:''},{nombre:'',pct:''}]}); };
+$('btnEditar').onclick=function(){
+  var d=dietaActiva();
+  if(!d){ alert('Selecciona una dieta guardada para editarla.'); return; }
+  abrirEditor(JSON.parse(JSON.stringify(d)));
+};
+$('btnDuplicar').onclick=function(){
+  var d=dietaActiva();
+  if(!d){ alert('Selecciona una dieta para duplicarla.'); return; }
+  var copia=JSON.parse(JSON.stringify(d)); copia.id=id(); copia.nombre=d.nombre+' (copia)';
+  abrirEditor(copia);
+};
+$('btnBorrarDieta').onclick=function(){
+  var d=dietaActiva();
+  if(!d){ return; }
+  if(!confirm('¿Eliminar la dieta "'+d.nombre+'"?')) return;
+  estado.dietas = estado.dietas.filter(function(x){return x.id!==d.id;});
+  estado.dietaActiva = estado.dietas.length?estado.dietas[0].id:null;
+  cerrarEditor(); persistir(); pintarTodo();
+};
+$('btnCancelar').onclick=function(){ cerrarEditor(); };
+$('btnAgregarIng').onclick=function(){ if(!editando) return; editando.ingredientes.push({nombre:'',pct:''}); pintarIngredientes(); };
+
+$('tbIng').addEventListener('input', function(e){
+  var t=e.target; if(!editando) return;
+  if(t.hasAttribute('data-ing-nom')) editando.ingredientes[+t.getAttribute('data-ing-nom')].nombre=t.value;
+  if(t.hasAttribute('data-ing-pct')){ editando.ingredientes[+t.getAttribute('data-ing-pct')].pct=t.value;
+    var suma=0; for(var i=0;i<editando.ingredientes.length;i++) suma+=num(editando.ingredientes[i].pct);
+    var c=$('chipSuma'); c.textContent=fmt(suma)+' %'; c.className='chip '+(Math.abs(suma-100)<0.01?'ok':'mal');
+  }
+});
+$('tbIng').addEventListener('click', function(e){
+  var t=e.target; if(!editando) return;
+  if(t.hasAttribute('data-ing-del')){ editando.ingredientes.splice(+t.getAttribute('data-ing-del'),1); pintarIngredientes(); }
+});
+
+$('btnGuardarDieta').onclick=function(){
+  if(!editando) return;
+  var nom=$('inNombre').value.trim();
+  if(!nom){ alert('Ponle un nombre a la dieta.'); $('inNombre').focus(); return; }
+  editando.nombre=nom;
+  editando.lbPorAnimal=$('inLbAnimal').value;
+  editando.ingredientes = editando.ingredientes.filter(function(x){ return String(x.nombre).trim()!=='' || num(x.pct)>0; });
+  var encontrada=false;
+  for(var i=0;i<estado.dietas.length;i++){ if(estado.dietas[i].id===editando.id){ estado.dietas[i]=editando; encontrada=true; } }
+  if(!encontrada) estado.dietas.push(editando);
+  estado.dietaActiva=editando.id;
+  estado.lbAjuste=null; $('inLbAjuste').value=editando.lbPorAnimal;
+  cerrarEditor(); persistir(); pintarTodo();
+};
+
+$('selDieta').onchange=function(){
+  estado.dietaActiva=this.value||null;
+  var d=dietaActiva();
+  estado.lbAjuste=null;
+  if(d) $('inLbAjuste').value=d.lbPorAnimal;
+  persistir(); pintarHoja();
+};
+
+$('btnAgregarLote').onclick=function(){
+  estado.lotes.push({nombre:'Lote '+(estado.lotes.length+1), animales:''});
+  persistir(); pintarLotes(); pintarHoja();
+};
+$('tbLotes').addEventListener('input', function(e){
+  var t=e.target;
+  if(t.hasAttribute('data-lote-nom')) estado.lotes[+t.getAttribute('data-lote-nom')].nombre=t.value;
+  if(t.hasAttribute('data-lote-an')) estado.lotes[+t.getAttribute('data-lote-an')].animales=t.value;
+  var total=totalAnimales(); $('chipAnimales').textContent=total.toLocaleString('es-PA');
+  persistir(); pintarHoja();
+});
+$('tbLotes').addEventListener('click', function(e){
+  var t=e.target;
+  if(t.hasAttribute('data-lote-del')){
+    if(estado.lotes.length===1){ estado.lotes[0]={nombre:'Lote 1',animales:''}; }
+    else estado.lotes.splice(+t.getAttribute('data-lote-del'),1);
+    persistir(); pintarLotes(); pintarHoja();
+  }
+});
+
+['inFecha','inTurno','inLbAjuste','inDesde','inHasta','inPaso'].forEach(function(k){
+  $(k).addEventListener('input', function(){
+    if(k==='inFecha') estado.fecha=this.value;
+    if(k==='inTurno') estado.turno=this.value;
+    if(k==='inLbAjuste') estado.lbAjuste=this.value;
+    if(k==='inDesde') estado.desde=this.value;
+    if(k==='inHasta') estado.hasta=this.value;
+    if(k==='inPaso') estado.paso=this.value;
+    persistir(); pintarHoja();
+  });
+});
+$('selQQ').onchange=function(){ estado.qq=this.value; persistir(); pintarHoja(); };
+$('selVista').onchange=function(){ estado.vista=this.value; persistir(); pintarHoja(); };
+$('selDec').onchange=function(){ estado.dec=num(this.value); persistir(); pintarHoja(); };
+$('selLetra').onchange=function(){ estado.letra=this.value; persistir(); pintarHoja(); };
+$('selFila').onchange=function(){ estado.porFila=num(this.value); persistir(); pintarHoja(); };
+$('selNivel').onchange=function(){ estado.nivel=num(this.value); persistir(); pintarHoja(); };
+
+/* ---------------- exportar ---------------- */
+function abrirModal(tit,nota,cuerpo){
+  $('modalTit').textContent=tit; $('modalNota').textContent=nota;
+  $('modalCuerpo').innerHTML=cuerpo; $('modal').classList.add('abierto');
+}
+$('btnCerrarModal').onclick=function(){ $('modal').classList.remove('abierto'); $('modalCuerpo').innerHTML=''; };
+
+function nombreArchivo(ext){
+  var d=dietaActiva();
+  var base = (d?d.nombre:'racion').replace(/[^\wáéíóúñÁÉÍÓÚÑ -]/g,'').replace(/\s+/g,'-');
+  return base+'_'+(estado.fecha||'')+'.'+ext;
+}
+function capturar(cb){
+  if(typeof html2canvas==='undefined'){
+    $('avisoLib').innerHTML='<div class="aviso error">No se pudo cargar la librería de imagen (necesita internet la primera vez). Usa Imprimir y escoge “Guardar como PDF”.</div>';
+    return;
+  }
+  var el=$('hoja');
+  el.classList.add('compacto');
+  function limpiar(){ el.classList.remove('compacto'); }
+  html2canvas(el,{scale:2.5, backgroundColor:'#ffffff', windowWidth:Math.max(el.scrollWidth+30,1080)})
+    .then(function(c){ limpiar(); cb(c); })
+    .catch(function(err){
+      limpiar();
+      $('avisoLib').innerHTML='<div class="aviso error">No se pudo generar la imagen. Usa Imprimir y escoge “Guardar como PDF”.</div>';
+    });
+}
+var ultimoBlob = null;
+function panelDescarga(url, nombre, extra){
+  return '<a class="enlace" href="'+url+'" download="'+nombre+'">Descargar</a> '
+       + '<a class="enlace" href="'+url+'" target="_blank" rel="noopener">Abrir en otra pestaña</a> '
+       + (extra||'');
+}
+$('btnPNG').onclick=function(){
+  if(!dietaActiva()){ alert('Primero guarda y selecciona una dieta.'); return; }
+  capturar(function(canvas){
+    canvas.toBlob(function(blob){
+      ultimoBlob = blob;
+      var url = URL.createObjectURL(blob);
+      var botonCopiar = (navigator.clipboard && window.ClipboardItem)
+        ? '<button class="claro" id="btnCopiarImg">Copiar imagen</button>' : '';
+      abrirModal('Imagen lista',
+        'En el iPad o el celular: mantén el dedo sobre la imagen de abajo y escoge “Guardar en Fotos”. En la computadora: usa Descargar, o Copiar imagen y la pegas en WhatsApp. Si nada de eso responde, cierra esto y usa Imprimir.',
+        panelDescarga(url, nombreArchivo('png'), botonCopiar)
+        + '<img src="'+url+'" alt="Hoja de ración">');
+      var bc = $('btnCopiarImg');
+      if(bc) bc.onclick=function(){
+        navigator.clipboard.write([new ClipboardItem({'image/png':ultimoBlob})])
+          .then(function(){ bc.textContent='Copiada'; })
+          .catch(function(){ bc.textContent='No se pudo copiar'; });
+      };
+    }, 'image/png');
+  });
+};
+$('btnPDF').onclick=function(){
+  if(!dietaActiva()){ alert('Primero guarda y selecciona una dieta.'); return; }
+  if(typeof window.jspdf==='undefined'){
+    $('avisoLib').innerHTML='<div class="aviso error">No se pudo cargar la librería de PDF. Usa Imprimir y escoge “Guardar como PDF”.</div>';
+    return;
+  }
+  capturar(function(canvas){
+    var jsPDF=window.jspdf.jsPDF;
+    var horizontal = canvas.width >= canvas.height*0.95;
+    var pdf = new jsPDF({orientation: horizontal?'landscape':'portrait', unit:'mm', format:'a4'});
+    var pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+    var m = 6;
+    var escala = Math.min((pw-2*m)/canvas.width, (ph-2*m)/canvas.height);
+    var w = canvas.width*escala, hgt = canvas.height*escala;
+    pdf.addImage(canvas.toDataURL('image/png'), 'PNG', (pw-w)/2, m, w, hgt);
+    var url = URL.createObjectURL(pdf.output('blob'));
+    abrirModal('PDF listo',
+      'Toca Abrir en otra pestaña y desde ahí lo guardas o lo compartes. Si el navegador bloquea las dos opciones, cierra esto y usa Imprimir → Guardar como PDF.',
+      panelDescarga(url, nombreArchivo('pdf')));
+  });
+};
+/* ajusta la hoja para que llene la carta acostada, sin sobrar ni cortarse */
+var escalaPrevia = '';
+function ajustarParaCarta(){
+  var el = $('hoja');
+  el.classList.add('compacto');
+  el.style.transform=''; el.style.width='';
+  var W = 1010, H = 745;                 /* carta acostada, menos márgenes, a 96 ppp */
+  var w = el.scrollWidth, hgt = el.scrollHeight;
+  if(!w || !hgt) return;
+  var k = Math.min(W/w, H/hgt);
+  k = Math.max(0.55, Math.min(k, 2.2));
+  escalaPrevia = el.style.cssText;
+  el.style.transformOrigin='top left';
+  el.style.transform='scale('+k.toFixed(3)+')';
+  el.style.width=(W/k)+'px';
+}
+function soltarAjuste(){
+  var el = $('hoja');
+  el.classList.remove('compacto');
+  el.style.transform=''; el.style.transformOrigin=''; el.style.width='';
+}
+window.addEventListener('beforeprint', ajustarParaCarta);
+window.addEventListener('afterprint', soltarAjuste);
+$('btnImprimir').onclick=function(){ ajustarParaCarta(); window.print(); setTimeout(soltarAjuste, 800); };
+
+/* ---------------- respaldo ---------------- */
+$('btnBajarResp').onclick=function(){
+  var blob = new Blob([paqueteRespaldo()], {type:'application/json'});
+  var url = URL.createObjectURL(blob);
+  var f = 'respaldo-raciones_'+new Date().toISOString().slice(0,10)+'.json';
+  var a = document.createElement('a'); a.href=url; a.download=f; document.body.appendChild(a); a.click();
+  setTimeout(function(){ document.body.removeChild(a); },0);
+  abrirModal('Respaldo generado',
+    'Si no lo ves en Descargas, usa el enlace de abajo. En el iPad escoge Archivos y guárdalo donde lo encuentres después.',
+    '<a class="enlace" href="'+url+'" download="'+f+'">Descargar respaldo</a>');
+};
+$('btnAbrirResp').onclick=function(){ $('fileResp').click(); };
+$('fileResp').onchange=function(){
+  var f=this.files[0]; if(!f) return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{ if(aplicarRespaldo(r.result)) alert('Respaldo cargado: '+estado.dietas.length+' dieta(s).'); }
+    catch(e){ alert('Ese archivo no es un respaldo válido de esta hoja.'); }
+  };
+  r.readAsText(f);
+  this.value='';
+};
+$('btnCopiar').onclick=function(){
+  var t=$('txtRespaldo'); t.select(); t.setSelectionRange(0,999999);
+  try{ document.execCommand('copy'); alert('Respaldo copiado.'); }catch(e){ alert('Selecciona el texto y cópialo a mano.'); }
+};
+$('btnRestaurar').onclick=function(){
+  try{ if(aplicarRespaldo($('txtRespaldo').value)) alert('Dietas restauradas: '+estado.dietas.length); }
+  catch(e){ alert('El texto pegado no es un respaldo válido.'); }
+};
+
+/* ---------------- arranque ---------------- */
+cargar();
+document.querySelector('.logo-toro').src = LOGO_TORO;
+document.querySelector('.logo-i9').src   = LOGO_I9;
+$('inFecha').value=estado.fecha;
+$('inTurno').value=estado.turno||'';
+$('inDesde').value=estado.desde; $('inHasta').value=estado.hasta; $('inPaso').value=estado.paso;
+$('selQQ').value=estado.qq;
+$('selVista').value=estado.vista||'tarjetas';
+var da=dietaActiva(); if(da) $('inLbAjuste').value = (estado.lbAjuste!==null&&estado.lbAjuste!=='')?estado.lbAjuste:da.lbPorAnimal;
+pintarTodo(); pintarRespaldo(); pintarEstado();
+</script>
+</body>
+</html>
