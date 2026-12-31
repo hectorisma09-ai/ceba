@@ -169,7 +169,9 @@
     C.precioDosis = function (prod, f) { var r = C.reg('productos', prod), p = C.precioFrasco(prod, f); return (p === null || !r || !r.dosis) ? null : p / r.dosis; };
     C.costoPaquete = function (detalle, f) {
       var costo = 0, faltan = [];
-      (detalle || []).forEach(function (x) { var p = C.precioDosis(x.p, f); if (p === null) faltan.push(x.p); else costo += p * (x.dosis === null || x.dosis === undefined ? 1 : U.n0(x.dosis)); });
+      (detalle || []).forEach(function (x) {
+        var r = C.reg('productos', x.p); if (r && r.cobro === 'factura') return;      /* ese se cobra por la factura, no dos veces */
+        var p = C.precioDosis(x.p, f); if (p === null) faltan.push(x.p); else costo += p * (x.dosis === null || x.dosis === undefined ? 1 : U.n0(x.dosis)); });
       return { costo: costo, faltan: faltan };
     };
     C.aplicacion = function (ap) {

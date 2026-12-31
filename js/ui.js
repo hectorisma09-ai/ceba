@@ -1,0 +1,209 @@
+/* Piezas de pantalla: botones, formularios, tablas, ventanas y avisos. */
+(function () {
+  'use strict';
+
+  /* h('div.caja', {onclick: f}, 'texto', otroElemento) */
+  function h(tag, attrs) {
+    var p = tag.split('.'), el = document.createElement(p[0] || 'div');
+    if (p.length > 1) el.className = p.slice(1).join(' ');
+    var i = 1;
+    if (attrs && typeof attrs === 'object' && !(attrs instanceof Node) && !Array.isArray(attrs)) {
+      i = 2;
+      Object.keys(attrs).forEach(function (k) {
+        var v = attrs[k]; if (v === null || v === undefined || v === false) return;
+        if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+        else if (k === 'class') el.className += (el.className ? ' ' : '') + v;
+        else if (k === 'html') el.innerHTML = v;
+        else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+        else if (k in el && k !== 'list' && k !== 'type') { try { el[k] = v; } catch (e) { el.setAttribute(k, v); } }
+        else el.setAttribute(k, v === true ? '' : v);
+      });
+    }
+    for (; i < arguments.length; i++) mete(el, arguments[i]);
+    return el;
+  }
+  function mete(el, k) {
+    if (k === null || k === undefined || k === false) return;
+    if (Array.isArray(k)) { k.forEach(function (x) { mete(el, x); }); return; }
+    el.appendChild(k instanceof Node ? k : document.createTextNode(String(k)));
+  }
+  window.h = h;
+
+  var UI = {}, abiertas = 0;
+  UI.ocupado = function () { return abiertas > 0; };
+  UI.alLiberar = function () {};
+
+  UI.boton = function (texto, accion, clase) { return h('button.btn' + (clase ? '.' + clase.split(' ').join('.') : ''), { type: 'button', onclick: accion }, texto); };
+  UI.pill = function (texto, color) { return h('span.pill.' + (color || 'gris'), texto); };
+  UI.kpi = function (rotulo, valor, extra, clase) { return h('div.kpi' + (clase ? '.' + clase : ''), h('small', rotulo), h('span.num', valor), extra ? h('em', extra) : null); };
+  UI.vacio = function (texto) { return h('div.vacio', texto); };
+  UI.nota = function (texto, clase) { return h('p.sub' + (clase ? '.' + clase : ''), texto); };
+  UI.caja = function (titulo) { var el = h('div.caja', titulo ? h('h3', titulo) : null); for (var i = 1; i < arguments.length; i++) mete(el, arguments[i]); return el; };
+  UI.acciones = function () { var el = h('div.acciones'); for (var i = 0; i < arguments.length; i++) mete(el, arguments[i]); return el; };
+
+  /* Aviso corto abajo. */
+  UI.toast = function (texto, tipo) {
+    var zona = document.getElementById('toasts'), t = h('div.toast.' + (tipo || 'ok'), texto);
+    zona.appendChild(t);
+    setTimeout(function () { t.classList.add('fuera'); setTimeout(function () { t.remove(); }, 400); }, tipo === 'mal' ? 6000 : 2600);
+  };
+
+  /* Ventana. En el celular ocupa toda la pantalla. */
+  UI.modal = function (o) {
+    var caja = h('div.modal' + (o.ancha ? '.ancha' : '') + (o.chica ? '.chica' : ''));
+    var fondo = h('div.modal-fondo', caja), cerrada = false;
+    function cerrar(v, forzar) {
+      if (cerrada) return;
+      if (!forzar && o.puedeCerrar && o.puedeCerrar(m) === false) return;
+      cerrada = true; fondo.remove(); abiertas--;
+      if (!document.querySelector('.modal-fondo')) document.body.classList.remove('con-modal');
+      if (o.alCerrar) o.alCerrar(v);
+      if (abiertas === 0) UI.alLiberar();
+    }
+    var cuerpo = h('div.modal-cuerpo'), pie = h('div.modal-pie');
+    caja.appendChild(h('div.modal-cab', h('h2', o.titulo || ''), o.sinX ? null : h('button.cerrar', { type: 'button', 'aria-label': 'Cerrar', onclick: function () { cerrar(); } }, '×')));
+    caja.appendChild(cuerpo); caja.appendChild(pie);
+    var m = { el: caja, cuerpo: cuerpo, pie: pie, cerrar: cerrar,
+      botones: function (lista) { pie.innerHTML = ''; (lista || []).forEach(function (b) { if (b) pie.appendChild(b instanceof Node ? b : UI.boton(b.texto, function (ev) { b.accion(m, ev.currentTarget); }, b.clase)); }); pie.style.display = lista && lista.length ? '' : 'none'; } };
+    mete(cuerpo, typeof o.cuerpo === 'function' ? o.cuerpo(m) : o.cuerpo);
+    m.botones(o.botones);
+    abiertas++; document.body.classList.add('con-modal'); document.body.appendChild(fondo);
+    var primero = !o.sinFoco && cuerpo.querySelector('input:not([type=date]):not([type=checkbox]),textarea');
+    if (primero && window.innerWidth > 700) primero.focus();
+    return m;
+  };
+  UI.confirmar = function (texto, o) {
+    o = o || {};
+    return new Promise(function (ok) {
+      var listo = false;
+      UI.modal({ titulo: o.titulo || 'Confirmar', chica: true, sinX: true, cuerpo: h('p.msg', texto), alCerrar: function () { if (!listo) ok(false); },
+        botones: [{ texto: o.no || 'Cancelar', clase: 'sec', accion: function (m) { listo = true; m.cerrar(); ok(false); } }, { texto: o.si || 'Aceptar', clase: o.peligro ? 'rojo' : '', accion: function (m) { listo = true; m.cerrar(); ok(true); } }] });
+    });
+  };
+  UI.alerta = function (texto, titulo) { return new Promise(function (ok) { UI.modal({ titulo: titulo || 'Aviso', chica: true, sinX: true, cuerpo: h('p.msg', texto), alCerrar: ok, botones: [{ texto: 'Entendido', accion: function (m) { m.cerrar(); } }] }); }); };
+  /* Sección 6: avisa, no bloquea. Devuelve true si la persona decide guardar así. */
+  UI.avisos = function (lista) {
+    if (!lista || !lista.length) return Promise.resolve(true);
+    return new Promise(function (ok) {
+      var listo = false;
+      UI.modal({ titulo: 'Revise antes de guardar', chica: true, sinX: true, alCerrar: function () { if (!listo) ok(false); },
+        cuerpo: [h('p.msg', 'Al programa le parece raro esto:'), h('ul.avisos', lista.map(function (a) { return h('li', a); })), h('p.sub', 'Puede corregirlo o guardarlo así. Si lo guarda así, queda anotado en el historial.')],
+        botones: [{ texto: 'Corregir', clase: 'sec', accion: function (m) { listo = true; m.cerrar(); ok(false); } }, { texto: 'Guardar así', clase: 'maiz', accion: function (m) { listo = true; m.cerrar(); ok(true); } }] });
+    });
+  };
+
+  /* ---------- Campos ---------- */
+  function opcion(o) { return typeof o === 'object' ? o : { id: o, nombre: o }; }
+  UI.campo = function (s) {
+    var inp, el, c = { spec: s }, valorChips = s.valor;
+    var rot = s.t ? h('label', s.t, s.req ? h('b.req', ' *') : null) : null;
+    function cambio() { if (el) el.classList.remove('falta'); if (s.alCambiar) s.alCambiar(c.get(), c); }
+    if (s.tipo === 'lista') {
+      inp = h('select', { onchange: function () {
+        if (inp.value === '__nuevo__') {
+          inp.value = c.ultimo || '';
+          Promise.resolve(s.agregar()).then(function (nuevo) { if (nuevo) { c.opciones(typeof s.opciones === 'function' ? s.opciones() : s.opciones, nuevo); cambio(); } });
+          return;
+        }
+        c.ultimo = inp.value; cambio();
+      } });
+      c.opciones = function (lista, valor) {
+        inp.innerHTML = '';
+        if (!s.sinVacio) inp.appendChild(h('option', { value: '' }, s.vacio || '— Escoja —'));
+        (lista || []).forEach(function (o) { o = opcion(o); inp.appendChild(h('option', { value: o.id }, o.nombre)); });
+        if (s.agregar) inp.appendChild(h('option', { value: '__nuevo__' }, '+ Agregar a la lista…'));
+        if (valor !== undefined && valor !== null) inp.value = valor;
+        if (inp.selectedIndex < 0) inp.selectedIndex = 0;
+        c.ultimo = inp.value;
+      };
+      c.opciones(typeof s.opciones === 'function' ? s.opciones() : s.opciones, s.valor);
+      c.get = function () { return inp.value === '__nuevo__' ? '' : inp.value; };
+      c.set = function (v) { inp.value = v === null || v === undefined ? '' : v; c.ultimo = inp.value; };
+    } else if (s.tipo === 'chips' || s.tipo === 'multi') {
+      var multi = s.tipo === 'multi';
+      valorChips = multi ? (s.valor || []).slice() : (s.valor === undefined ? '' : s.valor);
+      inp = h('div.chips');
+      c.opciones = function (lista) {
+        inp.innerHTML = '';
+        (lista || []).forEach(function (o) {
+          o = opcion(o);
+          var on = multi ? valorChips.indexOf(o.id) >= 0 : valorChips === o.id;
+          inp.appendChild(h('button.chip-op' + (on ? '.on' : ''), { type: 'button', onclick: function () {
+            if (multi) { var i = valorChips.indexOf(o.id); if (i >= 0) valorChips.splice(i, 1); else valorChips.push(o.id); }
+            else valorChips = (valorChips === o.id && s.opcional) ? '' : o.id;
+            c.opciones(lista); cambio();
+          } }, o.nombre, o.extra ? h('small', ' ' + o.extra) : null));
+        });
+        if (!(lista || []).length) inp.appendChild(h('i.gris', s.sinOpciones || 'No hay opciones en la lista.'));
+      };
+      c.opciones(typeof s.opciones === 'function' ? s.opciones() : s.opciones);
+      c.get = function () { return multi ? valorChips.slice() : valorChips; };
+      c.set = function (v) { valorChips = multi ? (v || []).slice() : v; c.opciones(typeof s.opciones === 'function' ? s.opciones() : s.opciones); };
+    } else if (s.tipo === 'nota') {
+      inp = h('textarea', { rows: s.filas || 2, placeholder: s.ej || '', oninput: cambio }); inp.value = s.valor || '';
+      c.get = function () { return inp.value.trim(); }; c.set = function (v) { inp.value = v || ''; };
+    } else {
+      var num = s.tipo === 'num' || s.tipo === 'entero' || s.tipo === 'dinero';
+      inp = h('input', { type: s.tipo === 'fecha' ? 'date' : (s.tipo === 'clave' ? 'password' : 'text'), placeholder: s.ej || '', oninput: cambio, onchange: cambio,
+        inputmode: s.tipo === 'entero' ? 'numeric' : (num ? 'decimal' : null), autocomplete: s.tipo === 'clave' ? 'new-password' : 'off', autocapitalize: s.mayus ? 'characters' : null, enterkeyhint: s.enter ? 'done' : null });
+      if (s.grande) inp.classList.add('grande');
+      inp.value = (s.valor === null || s.valor === undefined) ? '' : s.valor;
+      c.get = function () { if (num) return U.num(inp.value); return inp.value.trim(); };
+      c.set = function (v) { inp.value = (v === null || v === undefined) ? '' : v; };
+      if (s.alEnter) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); s.alEnter(c); } });
+    }
+    if (s.soloLeer) inp.disabled = true;
+    el = h('div.campo' + (s.ancho ? '.full' : '') + (s.corto ? '.corto' : ''), rot, inp, s.ayuda ? h('small.ayuda', s.ayuda) : null);
+    c.el = el; c.inp = inp;
+    c.vacio = function () { var v = c.get(); return v === null || v === '' || (Array.isArray(v) && !v.length); };
+    c.marca = function () { el.classList.add('falta'); };
+    c.ver = function (si) { el.style.display = si ? '' : 'none'; c.oculto = !si; };
+    c.foco = function () { if (inp.focus) { inp.focus(); if (inp.select) inp.select(); } };
+    return c;
+  };
+  /* Formulario: UI.form([{id:'fecha', t:'Fecha', tipo:'fecha', req:true}, ...]) */
+  UI.form = function (campos) {
+    var f = { c: {}, el: h('div.form') };
+    campos.forEach(function (s) { if (!s) return; if (s instanceof Node) { f.el.appendChild(s); return; } var c = UI.campo(s); f.c[s.id] = c; f.el.appendChild(c.el); });
+    /* Devuelve lo escrito, o null si falta algo obligatorio (y lo marca en rojo). */
+    f.leer = function () {
+      var o = {}, falta = null;
+      Object.keys(f.c).forEach(function (k) { var c = f.c[k]; if (c.oculto) return; o[k] = c.get(); if (c.spec.req && c.vacio()) { c.marca(); if (!falta) falta = c; } });
+      if (falta) { UI.toast('Falta llenar: ' + (falta.spec.t || 'un dato'), 'mal'); if (falta.el.scrollIntoView) falta.el.scrollIntoView({ block: 'center' }); return null; }
+      return o;
+    };
+    return f;
+  };
+
+  /* Tabla. cols: [{t:'Fecha', v: fila => texto o elemento, n: true si es número}] */
+  UI.tabla = function (cols, filas, o) {
+    o = o || {};
+    if (!filas.length) return UI.vacio(o.vacio || 'Todavía no hay nada anotado.');
+    cols = cols.filter(Boolean);
+    var tb = h('tbody');
+    filas.forEach(function (f, i) {
+      var tr = h('tr' + (o.alTocar ? '.toca' : '') + (o.claseFila && o.claseFila(f) ? '.' + o.claseFila(f) : ''), cols.map(function (c) { return h('td' + (c.n ? '.n' : '') + (c.cls ? '.' + c.cls : ''), c.v(f, i)); }));
+      if (o.alTocar) tr.addEventListener('click', function () { o.alTocar(f); });
+      tb.appendChild(tr);
+    });
+    if (o.pie) tb.appendChild(h('tr.total', o.pie.map(function (x, i) { return h('td' + (cols[i] && cols[i].n ? '.n' : ''), x === null || x === undefined ? '' : x); })));
+    return h('div.tw', h('table' + (o.clase ? '.' + o.clase : ''), h('thead', h('tr', cols.map(function (c) { return h('th' + (c.n ? '.n' : ''), c.t); }))), tb));
+  };
+  /* Lista larga por partes, con botón "Ver más". */
+  UI.porPartes = function (filas, pintar, paso) {
+    paso = paso || 60; var n = paso, zona = h('div');
+    function ver() { zona.innerHTML = ''; zona.appendChild(pintar(filas.slice(0, n))); if (filas.length > n) zona.appendChild(UI.boton('Ver más (' + (filas.length - n) + ' más)', function () { n += paso * 2; ver(); }, 'sec ancho')); }
+    ver(); return zona;
+  };
+  /* Pestañas dentro de una pantalla. */
+  UI.pestanas = function (lista, activa, alCambiar) {
+    return h('div.subtabs', lista.map(function (p) { return h('button' + (p.id === activa ? '.on' : ''), { type: 'button', onclick: function () { alCambiar(p.id); } }, p.t); }));
+  };
+  /* Si lo que se quiere abrir tarda, muestra "un momento". */
+  UI.espera = function (boton, promesa) {
+    var txt = boton ? boton.textContent : ''; if (boton) { boton.disabled = true; boton.textContent = 'Un momento…'; }
+    var fin = function () { if (boton) { boton.disabled = false; boton.textContent = txt; } };
+    return promesa.then(function (x) { fin(); return x; }, function (e) { fin(); throw e; });
+  };
+  window.UI = UI;
+})();

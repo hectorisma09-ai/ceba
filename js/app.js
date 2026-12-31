@@ -1,0 +1,159 @@
+/* Armazón del programa: entrada con clave, encabezado con los logos, menú y guardado. */
+(function () {
+  'use strict';
+  var LOGO_HIERRO = 'IMG_3440.png', LOGO_TORO = 'IMG_3465.png';
+  var App = { secciones: [], est: {}, seccion: 'inicio', C: null, DB: {}, yo: null, pendiente: false, LOGO_HIERRO: LOGO_HIERRO, LOGO_TORO: LOGO_TORO };
+  var $ = function (id) { return document.getElementById(id); };
+
+  App.registrar = function (id, def) { def.id = id; App.secciones.push(def); App.est[id] = App.est[id] || {}; };
+  App.nombre = function () { var n = App.C ? App.C.aj('nombrePrograma') : null; if (!n) { try { n = localStorage.getItem('ceba_nombre'); } catch (e) {} } return n || 'Control de Ceba'; };
+
+  /* Los dos logos juntos, el hierro a la izquierda y el toro a la derecha, con el nombre en el centro. */
+  App.marca = function (clase, abajo) {
+    return h('div.marca.' + clase,
+      h('img.logo', { src: LOGO_HIERRO, alt: 'Hierro de la finca' }),
+      h('div.marca-txt', h('div.eyebrow', 'Ceba estabulada'), h('h1', App.nombre()), abajo || null),
+      h('img.logo', { src: LOGO_TORO, alt: 'Toro de la ceba' }));
+  };
+
+  /* ---------- Entrada: solo pide la clave ---------- */
+  function pintarEntrada(mensaje) {
+    document.body.classList.remove('dentro');
+    var error = h('p.error', mensaje || ''), clave = h('input.grande', { type: 'password', placeholder: 'Clave', autocomplete: 'current-password', 'aria-label': 'Clave' });
+    var btn = UI.boton('Entrar', entrar, 'ancho');
+    function entrar() {
+      var v = clave.value.trim(); if (!v) { error.textContent = 'Escriba su clave.'; clave.focus(); return; }
+      error.textContent = '';
+      UI.espera(btn, Api.entrar(v)).then(function () { pintarTodo(); }, function (e) { error.textContent = e.aviso || 'No se pudo entrar.'; clave.value = ''; clave.focus(); });
+    }
+    clave.addEventListener('keydown', function (e) { if (e.key === 'Enter') entrar(); });
+    var caja = $('entrada'); caja.innerHTML = '';
+    caja.appendChild(h('div.entrada-caja', App.marca('grande'), h('div.entrada-form', clave, btn, error)));
+    $('app').style.display = 'none'; caja.style.display = '';
+  }
+
+  /* ---------- Dentro ---------- */
+  function armar() {
+    App.DB = Api.DB;
+    App.C = CebaCalc.crearCalc(Api.DB);
+    var p = Api.yo ? Api.yo.perfil : '';
+    App.yo = { nombre: Api.yo ? Api.yo.nombre : '', perfil: p, d: p === 'd', b: p === 'b', e: p === 'e', c: p === 'c', anota: p === 'd' || p === 'e' || p === 'c', dinero: p === 'd' || p === 'b', listas: p === 'd' || p === 'e' };
+    try { localStorage.setItem('ceba_nombre', App.C.aj('nombrePrograma')); } catch (e) {}
+    document.title = App.nombre();
+  }
+  function visibles() { return App.secciones.filter(function (s) { return !s.ver || s.ver(App.yo); }).sort(function (a, b) { return (a.orden || 99) - (b.orden || 99); }); }
+  function pintarTodo() {
+    armar();
+    document.body.classList.add('dentro');
+    $('entrada').style.display = 'none'; $('entrada').innerHTML = ''; $('app').style.display = '';
+    var cab = $('cabecera'); cab.innerHTML = '';
+    cab.appendChild(App.marca('cab', h('div.quien', h('span#senal.senal'), h('span', App.yo.nombre), h('button.lnk', { type: 'button', onclick: salir }, 'Salir'))));
+    var nav = $('menu'); nav.innerHTML = '';
+    var vis = visibles(); if (!vis.some(function (s) { return s.id === App.seccion; })) App.seccion = 'inicio';
+    vis.forEach(function (s) { nav.appendChild(h('button', { type: 'button', role: 'tab', 'data-s': s.id, 'aria-selected': s.id === App.seccion ? 'true' : 'false', onclick: function () { App.ir(s.id); } }, s.t)); });
+    senal(); App.pintar();
+  }
+  App.ir = function (id, datos) {
+    App.seccion = id; if (datos) Object.assign(App.est[id], datos);
+    Array.prototype.forEach.call($('menu').children, function (b) { var on = b.getAttribute('data-s') === id; b.setAttribute('aria-selected', on ? 'true' : 'false'); if (on && b.scrollIntoView) b.scrollIntoView({ inline: 'center', block: 'nearest' }); });
+    App.pintar(); window.scrollTo(0, 0);
+  };
+  App.pintar = function () {
+    App.pendiente = false;
+    var s = App.secciones.filter(function (x) { return x.id === App.seccion; })[0], v = $('vista');
+    if (!s) return;
+    var alto = window.scrollY;
+    v.innerHTML = '';
+    try { s.pintar(v, App.est[s.id]); } catch (e) { console.error(e); v.appendChild(h('div.aviso.rojo', 'Esta pantalla tuvo un problema al mostrarse: ' + e.message)); }
+    window.scrollTo(0, alto);
+  };
+  /* Cuando llega algo nuevo de la hoja: se muestra, pero sin borrar lo que alguien está escribiendo. */
+  function refrescar() {
+    armar();
+    if (!document.body.classList.contains('dentro')) return;
+    var a = document.activeElement, escribiendo = a && $('vista').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    if (UI.ocupado() || escribiendo || App.ocupada) { App.pendiente = true; return; }
+    App.pintar();
+  }
+  UI.alLiberar = function () { if (App.pendiente) setTimeout(function () { if (!UI.ocupado() && App.pendiente) App.pintar(); }, 50); };
+  document.addEventListener('focusout', function () { setTimeout(function () { if (App.pendiente && !UI.ocupado() && !App.ocupada) { var a = document.activeElement; if (!(a && $('vista').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) App.pintar(); } }, 300); });
+
+  function senal() {
+    var el = $('senal'); if (!el) return;
+    var hora = Api.ultima ? (Api.ultima.getHours() < 10 ? '0' : '') + Api.ultima.getHours() + ':' + (Api.ultima.getMinutes() < 10 ? '0' : '') + Api.ultima.getMinutes() : '';
+    el.className = 'senal' + (Api.sinSenal ? ' mal' : '');
+    el.textContent = Api.sinSenal ? 'Sin señal: no se está actualizando' : 'Al día ' + hora;
+  }
+  function salir() { UI.confirmar('¿Salir del programa en este aparato?', { si: 'Salir' }).then(function (si) { if (si) { Api.salir(); pintarEntrada(''); } }); }
+
+  /* ---------- Guardar: nunca dice "guardado" si la hoja no lo confirmó ---------- */
+  App.guardar = function (ops, o) {
+    o = o || {};
+    return new Promise(function (listo) {
+      function intento() {
+        var velo = h('div.velo', h('div.velo-caja', 'Guardando…')); document.body.appendChild(velo);
+        Api.guardar(ops, { nota: o.nota, grupo: o.grupo, origen: o.origen }).then(function () {
+          velo.remove(); UI.toast(o.exito || 'Guardado ✓', 'ok'); listo(true);
+        }, function (e) {
+          velo.remove();
+          if (e.cod === 'sesion') { listo(false); return; }
+          var caja = h('div.falla', h('b', 'NO SE GUARDÓ'), h('p', e.aviso), h('p.chico', e.red ? 'Lo que escribió sigue en la pantalla. Revise la señal y vuelva a intentar.' : 'Lo que escribió sigue en la pantalla.'),
+            h('div.acciones', UI.boton('Cerrar', function () { fondo.remove(); listo(false); }, 'sec'), UI.boton('Volver a intentar', function () { fondo.remove(); intento(); }, 'maiz')));
+          var fondo = h('div.falla-fondo', caja); document.body.appendChild(fondo);
+        });
+      }
+      intento();
+    });
+  };
+  /* Avisos de la sección 6 y después guardar. Devuelve true solo si quedó guardado. */
+  App.guardarConAvisos = function (avisos, ops, o) {
+    o = o || {};
+    return UI.avisos(avisos).then(function (si) {
+      if (!si) return false;
+      if (avisos && avisos.length) o.nota = 'Guardado con aviso: ' + avisos.join(' | ');
+      return App.guardar(ops, o);
+    });
+  };
+  App.borrar = function (tabla, id, texto, extra) {
+    return UI.confirmar(texto || '¿Borrar este registro? Queda en el historial y se puede devolver.', { si: 'Borrar', peligro: true, titulo: 'Borrar' }).then(function (si) {
+      if (!si) return false;
+      return App.guardar([{ t: tabla, id: id, borrar: true }].concat(extra || []), { exito: 'Borrado. Se puede devolver desde el historial.' });
+    });
+  };
+  /* Agregar una opción a una lista sin salir de donde uno está (Dueño y Encargado). */
+  App.agregarALista = function (lista, titulo) {
+    return new Promise(function (ok) {
+      var f = UI.form([{ id: 'nombre', t: 'Nombre', req: true, ancho: true }]), hecho = false;
+      UI.modal({ titulo: titulo || 'Agregar a la lista', chica: true, cuerpo: f.el, alCerrar: function () { if (!hecho) ok(null); },
+        botones: [{ texto: 'Cancelar', clase: 'sec', accion: function (m) { m.cerrar(); } }, { texto: 'Agregar', accion: function (m) {
+          var v = f.leer(); if (!v) return;
+          var ya = App.C.buscaLista(lista, v.nombre);
+          if (ya && ya.activo !== false) { hecho = true; m.cerrar(); ok(ya.id); return; }
+          var id = ya ? ya.id : U.id('l');
+          App.guardar([{ t: 'listas', o: { id: id, lista: lista, nombre: v.nombre, activo: true } }], { exito: 'Agregado a la lista ✓' }).then(function (si) { if (si) { hecho = true; m.cerrar(); ok(id); } });
+        } }] });
+    });
+  };
+  /* Campo para escoger de una lista del programa. */
+  App.campoLista = function (id, titulo, lista, valor, extra) {
+    return Object.assign({ id: id, t: titulo, tipo: 'lista', valor: valor || '', opciones: function () { return App.C.lista(lista, valor); },
+      agregar: App.yo.listas ? function () { return App.agregarALista(lista, 'Agregar: ' + titulo.toLowerCase()); } : null }, extra || {});
+  };
+  App.fechaCorta = function (iso) { return U.fFecha(iso); };
+
+  /* ---------- Arranque ---------- */
+  Api.alCambiar = refrescar;
+  Api.alEstado = senal;
+  Api.alSalir = function (aviso) { pintarEntrada(aviso === 'Hay que entrar con la clave.' ? '' : aviso); };
+  App.iniciar = function () {
+    Api.vigilar();
+    if (!Api.hayToken()) { pintarEntrada(''); return; }
+    $('entrada').innerHTML = ''; $('entrada').appendChild(h('div.entrada-caja', App.marca('grande'), h('p.cargando', 'Abriendo…')));
+    Api.sync().then(function () { if (Api.yo) pintarTodo(); else pintarEntrada(''); }, function (e) {
+      if (e.cod === 'sesion') return;
+      $('entrada').innerHTML = ''; $('entrada').appendChild(h('div.entrada-caja', App.marca('grande'), h('p.error', e.aviso), UI.boton('Volver a intentar', App.iniciar, 'ancho')));
+    });
+  };
+  window.App = App;
+  document.addEventListener('DOMContentLoaded', function () { App.iniciar(); });
+})();
