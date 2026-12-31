@@ -43,17 +43,21 @@
   var CAB = { fillColor: MONTE, textColor: 255, fontStyle: 'bold', fontSize: 8.5 };
 
   /* ---------- Reportes ---------- */
-  var PALETA = ['#0e3b2e', '#e5a11b', '#c4321f', '#2f7d5b', '#8a6d1f', '#5b7c99', '#7a4e8a', '#6f6a5e'];
+  var PALETA_PDF = ['#0e3b2e', '#e5a11b', '#c4321f', '#2f7d5b', '#8a6d1f', '#5b7c99', '#7a4e8a', '#6f6a5e'];
+  var PALETA_OSCURA = ['#d8b65c', '#5fc79d', '#f08471', '#7fb3e6', '#c9a0dc', '#e6a15c', '#9fd0c0', '#b8c2bb'], PALETA_CLARA = ['#15694a', '#e5a11b', '#c4321f', '#3f7fb5', '#7a4e8a', '#8a6d1f', '#2f9e8f', '#6b716c'];
   function confGrafico(b, paraPdf) {
+    /* En pantalla los colores siguen al tema; en el PDF siempre van sobre blanco. */
+    var css = paraPdf ? null : getComputedStyle(document.documentElement), osc = !paraPdf && UI.tema() === 'oscuro';
+    var PALETA = paraPdf ? PALETA_PDF : (osc ? PALETA_OSCURA : PALETA_CLARA), TINTA = paraPdf ? '#1b1815' : css.getPropertyValue('--tinta').trim(), GRIS = paraPdf ? '#6f6a5e' : css.getPropertyValue('--tinta2').trim(), LIN = paraPdf ? '#e3dfd2' : css.getPropertyValue('--linea').trim();
     return { type: b.clase === 'linea' ? 'line' : 'bar', data: { labels: b.etiquetas, datasets: b.series.map(function (s, i) { var col = PALETA[i % PALETA.length]; return { label: s.nombre, data: s.datos, backgroundColor: col, borderColor: col, borderWidth: b.clase === 'linea' ? 2.5 : 0, pointRadius: 3, tension: 0.15, spanGaps: true }; }) },
-      options: { responsive: !paraPdf, maintainAspectRatio: false, animation: false, devicePixelRatio: paraPdf ? 2 : undefined, plugins: { legend: { display: b.series.length > 1, labels: { color: '#1b1815', font: { size: paraPdf ? 20 : 13 } } }, tooltip: { enabled: !paraPdf } },
-        scales: { x: { ticks: { color: '#1b1815', font: { size: paraPdf ? 18 : 12 }, maxRotation: 60, autoSkip: true }, grid: { display: false } }, y: { beginAtZero: b.clase !== 'linea', ticks: { color: '#1b1815', font: { size: paraPdf ? 18 : 12 } }, grid: { color: '#e3dfd2' }, title: { display: !!b.unidad, text: b.unidad || '', color: '#6f6a5e', font: { size: paraPdf ? 18 : 12 } } } } } };
+      options: { responsive: !paraPdf, maintainAspectRatio: false, animation: false, devicePixelRatio: paraPdf ? 2 : undefined, plugins: { legend: { display: b.series.length > 1, labels: { color: TINTA, font: { size: paraPdf ? 20 : 13 } } }, tooltip: { enabled: !paraPdf } },
+        scales: { x: { ticks: { color: TINTA, font: { size: paraPdf ? 18 : 12 }, maxRotation: 60, autoSkip: true }, grid: { display: false } }, y: { beginAtZero: b.clase !== 'linea', ticks: { color: TINTA, font: { size: paraPdf ? 18 : 12 } }, grid: { color: LIN }, title: { display: !!b.unidad, text: b.unidad || '', color: GRIS, font: { size: paraPdf ? 18 : 12 } } } } } };
   }
   function fechasRep(rep) { return [rep.sub || '', 'Hecho el ' + U.fFecha(U.hoy())]; }
   /* En pantalla */
   S.html = function (rep) {
     graficos.forEach(function (g) { try { g.destroy(); } catch (e) {} }); graficos = [];
-    var el = h('div.hoja', h('div.hoja-cab', h('img', { src: App.LOGO_HIERRO, alt: '' }), h('div.tit', h('div.t2', App.nombre()), h('div.t1', rep.titulo), h('div.t3', fechasRep(rep).filter(Boolean).join(' · '))), h('img', { src: App.LOGO_TORO, alt: '' })));
+    var el = h('div.hoja', h('div.hoja-cab', h('img', { src: App.LOGO_HIERRO_CLARO, alt: '' }), h('div.tit', h('div.t2', App.nombre()), h('div.t1', rep.titulo), h('div.t3', fechasRep(rep).filter(Boolean).join(' · '))), h('img', { src: App.LOGO_TORO, alt: '' })));
     rep.bloques.forEach(function (b) {
       if (!b) return;
       if (b.tipo === 'kpis') el.appendChild(h('div.kpis', b.items.map(function (k) { return UI.kpi(k.t, txt(k.v), k.extra, k.clase); })));

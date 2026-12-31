@@ -17,17 +17,44 @@ let M, PAG;
   let t = await E0.texto(); ok(!/due[ñn]o|boss|encargado|colaborador/i.test(t), 'la entrada no muestra perfiles');
   ok(await E0.p.locator('#entrada img.logo').count() === 2, 'los dos logos en la entrada');
   const img = await E0.p.$$eval('#entrada img.logo', l => l.map(i => ({ src: i.getAttribute('src'), w: i.clientWidth, h: i.clientHeight, nw: i.naturalWidth, nh: i.naturalHeight, x: i.getBoundingClientRect().x, fondo: getComputedStyle(document.getElementById('entrada')).backgroundColor })));
-  ok(img[0].src === 'IMG_3440.png' && img[1].src === 'IMG_3465.png' && img[0].x < img[1].x, 'hierro a la izquierda y toro a la derecha, archivos originales');
+  ok(img[0].src === 'iconos/hierro-claro.png' && img[1].src === 'IMG_3465.png' && img[0].x < img[1].x, 'hierro a la izquierda y toro a la derecha');
   ok(img.every(i => i.nw > 0 && Math.abs(i.w / i.h - i.nw / i.nh) < 0.01), 'logos sin estirar');
-  ok(img[0].fondo === 'rgb(251, 248, 240)', 'el hierro va sobre crema, no sobre verde');
-  await E0.p.fill('#entrada input', 'no-es'); await E0.p.click('#entrada button'); await E0.p.waitForFunction(() => document.querySelector('#entrada .error').textContent.length > 0);
+  ok(/gradient/.test(await E0.p.evaluate(() => getComputedStyle(document.querySelector('#entrada .marca')).backgroundImage)), 'la entrada lleva el encabezado verde con los logos');
+  ok(await E0.p.locator('#entrada button.tema').count() === 1, 'la entrada tiene el botón de sol/luna');
+  await E0.p.fill('#entrada input', 'no-es'); await E0.p.click('#entrada .btn'); await E0.p.waitForFunction(() => document.querySelector('#entrada .error').textContent.length > 0);
   t = await E0.texto(); ok(/Clave incorrecta/.test(t) && !/due[ñn]o|boss|encargado|colaborador/i.test(t), 'clave mala: no revela nada');
   await E0.ctx.close();
 
   /* ---------- DUEÑO ---------- */
   const A = await M.abrir('toro2026'), p = A.p; PAG = p;
   ok((await p.locator('#cabecera img.logo').count()) === 2 && /CONTROL DE CEBA/i.test(await p.locator('#cabecera h1').innerText()), 'encabezado con los dos logos y el nombre');
-  ok(await p.evaluate(() => getComputedStyle(document.querySelector('#cabecera .marca')).backgroundColor) === 'rgb(251, 248, 240)', 'encabezado en crema');
+  ok(/gradient/.test(await p.evaluate(() => getComputedStyle(document.querySelector('#cabecera')).backgroundImage)), 'encabezado verde con degradado');
+
+  /* ---------- diseño: dos temas, letras, barra de abajo ---------- */
+  const tema = () => p.evaluate(() => document.documentElement.getAttribute('data-tema')), fondo = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  ok(await tema() === 'claro' && await fondo() === 'rgb(244, 245, 243)', 'sin escoger, sigue al aparato: modo claro con fondo #F4F5F3');
+  await p.click('#cabecera button.tema');
+  ok(await tema() === 'oscuro' && await fondo() === 'rgb(14, 21, 18)', 'el botón de sol/luna pasa a modo oscuro, fondo #0E1512');
+  ok(await p.evaluate(() => localStorage.getItem('ceba_tema')) === 'oscuro', 'la preferencia de tema queda guardada');
+  ok(/gradient/.test(await p.evaluate(() => getComputedStyle(document.querySelector('#cabecera')).backgroundImage)), 'encabezado verde también en modo oscuro');
+  await p.reload(); await p.waitForSelector('body.dentro #vista h2'); ok(await tema() === 'oscuro', 'al volver a abrir sigue en el tema escogido');
+  await p.click('#cabecera button.tema'); ok(await tema() === 'claro', 'y se puede volver a modo claro');
+  await p.evaluate(() => document.fonts.ready);
+  ok(await p.evaluate(() => document.fonts.check('700 28px Fraunces') && document.fonts.check('400 16px Inter')), 'letras Fraunces e Inter cargadas');
+  ok(/Fraunces/.test(await p.evaluate(() => getComputedStyle(document.querySelector('#vista h2')).fontFamily)) && /Inter/.test(await p.evaluate(() => getComputedStyle(document.body).fontFamily)), 'títulos en Fraunces y texto en Inter');
+  ok(await p.locator('#barra').isVisible() && !(await p.locator('#menu').isVisible()) && await p.locator('#barra button').count() === 5, 'celular: barra de abajo con 4 partes y Más');
+  ok(await p.locator('#vista .kpi.hero').count() === 2, 'inicio: los dos indicadores grandes arriba');
+  ok(await p.locator('#vista svg.ico').count() > 0 && !/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(await A.texto()), 'iconos de línea, sin emojis');
+  {
+    const cO = await M.nav.newContext({ viewport: { width: 390, height: 800 }, colorScheme: 'dark' }), pO = await cO.newPage();
+    await pO.goto(M.s.url); await pO.waitForSelector('#entrada input');
+    ok(await pO.evaluate(() => document.documentElement.getAttribute('data-tema')) === 'oscuro', 'aparato en modo oscuro: el programa abre oscuro solo');
+    await cO.close();
+    const cA = await M.nav.newContext({ viewport: { width: 1100, height: 800 } }), pA = await cA.newPage();
+    await pA.goto(M.s.url); await pA.fill('#entrada input', 'toro2026'); await pA.click('#entrada .btn'); await pA.waitForSelector('body.dentro #vista h2');
+    ok(await pA.locator('#menu').isVisible() && !(await pA.locator('#barra').isVisible()), 'pantalla ancha: menú arriba, sin barra de abajo');
+    await cA.close();
+  }
 
   // claves de los demás
   await A.ir('mas'); await A.tab('Claves');
@@ -154,7 +181,7 @@ let M, PAG;
   /* ---------- ENCARGADO y COLABORADOR: nada de plata del ganado en su aparato ---------- */
   for (const [clave, nombre, menuNo] of [['enc2026', 'Encargado', ['mas']], ['col2026', 'Colaborador', ['mas', 'listas', 'excel']]]) {
     const cuerpos = []; const B = await M.abrir(''); B.p.on('response', async r => { if (r.url().includes('/api')) cuerpos.push(await r.text().catch(() => '')); });
-    await B.p.fill('#entrada input', clave); await B.p.click('#entrada button'); await B.p.waitForSelector('#menu button');
+    await B.p.fill('#entrada input', clave); await B.p.click('#entrada .btn'); await B.p.waitForSelector('body.dentro #vista h2');
     const db = await B.p.evaluate(() => Object.keys(window.Api.DB)); ok(SECRETAS.every(s => db.indexOf(s) < 0), nombre + ': no recibe ventas, precios ni compradores');
     const crudo = cuerpos.join(''); ok(SECRETAS.every(s => crudo.indexOf('"' + s + '"') < 0) && !/Matadero A|1300|gastadoInicial":[1-9]/.test(crudo), nombre + ': por la red tampoco le llega');
     const menu = await B.p.$$eval('#menu button', b => b.map(x => x.getAttribute('data-s'))); ok(menuNo.every(m => menu.indexOf(m) < 0), nombre + ': su menú no tiene ' + menuNo.join(', '));

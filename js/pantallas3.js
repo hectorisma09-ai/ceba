@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var C = function () { return App.C; }, DB = function (t) { return App.DB[t] || []; };
-  var rot = function (campo, texto) { campo.el.querySelector('label').firstChild.nodeValue = texto; };
+  var rot = function (campo, texto) { campo.rotulo(texto); };
 
   /* ================= SANITARIO (4.9) ================= */
   var COBROS = [{ id: 'paquete', nombre: 'Por paquete (cada dosis al animal)' }, { id: 'factura', nombre: 'Por factura (se reparte)' }];
@@ -58,7 +58,7 @@
       filas.forEach(function (x, n) {
         var sel = UI.campo({ id: 'p', tipo: 'lista', valor: x.p, opciones: function () { return C().activos('productos', x.p); }, agregar: function () { return App.editarProducto(null); }, alCambiar: function (v) { x.p = v; costo(); } });
         var d = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'Dosis', value: x.dosis === null ? '' : x.dosis, 'aria-label': 'Dosis por animal', oninput: function () { x.dosis = U.num(d.value); costo(); } });
-        zona.appendChild(h('div.fila-ed.prod', sel.inp, d, h('button.quitar', { type: 'button', 'aria-label': 'Quitar', onclick: function () { filas.splice(n, 1); ver(); } }, '×')));
+        zona.appendChild(h('div.fila-ed.prod', sel.inp, d, h('button.quitar', { type: 'button', 'aria-label': 'Quitar', onclick: function () { filas.splice(n, 1); ver(); } }, icono('x'))));
       });
       zona.appendChild(UI.boton('+ Agregar producto', function () { filas.push({ p: '', dosis: 1 }); ver(); }, 'sec ancho')); costo();
     }
@@ -302,7 +302,7 @@
         { id: 'forma', t: 'Libras en canal', tipo: 'chips', ancho: true, opciones: [{ id: 'total', nombre: 'El total' }, { id: 'lista', nombre: 'Una por una' }], valor: (v.canales && v.canales.length) ? 'lista' : 'total', alCambiar: function (k) { f.c.lbCanal.ver(k === 'total'); f.c.canales.ver(k === 'lista'); calc(); } },
         { id: 'lbCanal', t: 'Total de libras en canal', tipo: 'num', valor: v.lbCanal, alCambiar: calc }, { id: 'canales', t: 'Libras de cada canal (una en cada renglón)', tipo: 'nota', filas: 6, ancho: true, valor: (v.canales || []).join('\n'), alCambiar: calc },
         { id: 'precioLb', t: 'Precio por libra en canal (B/.)', tipo: 'dinero', valor: v.precioLb, alCambiar: calc }, { id: 'guias', t: 'Guías (B/.)', tipo: 'dinero', valor: v.guias, alCambiar: calc }, { id: 'transporte', t: 'Transporte (B/.)', tipo: 'dinero', valor: v.transporte, alCambiar: calc },
-        { id: 'devuelto', t: 'Lo que le devolvieron de guías o transporte (B/.)', tipo: 'dinero', valor: v.devuelto, alCambiar: calc }, { id: 'factura', t: 'Número de factura', valor: v.factura }, { id: 'nota', t: 'Nota', valor: v.nota, ancho: true }]);
+        { id: 'devuelto', t: 'Le devolvieron (B/.)', ayuda: 'De guías o transporte.', tipo: 'dinero', valor: v.devuelto, alCambiar: calc }, { id: 'factura', t: 'Número de factura', valor: v.factura }, { id: 'nota', t: 'Nota', valor: v.nota, ancho: true }]);
       f.c.lbCanal.ver(f.c.forma.get() === 'total'); f.c.canales.ver(f.c.forma.get() === 'lista');
     }
     function canales() { return String(f.c.canales.inp.value || '').split(/[\n;]+/).map(function (t) { return U.num(t); }).filter(function (n) { return n !== null; }); }

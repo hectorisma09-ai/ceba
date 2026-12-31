@@ -12,8 +12,8 @@
     LISTAS.forEach(function (L) {
       var items = DB('listas').filter(function (x) { return x.lista === L[0] && (x.activo !== false || yo.d); });
       el.appendChild(UI.caja(L[1], items.length ? h('div', items.map(function (x) {
-        return h('span.chip' + (x.activo === false ? '.inactivo' : ''), x.nombre, yo.listas && x.activo !== false ? h('button.ren', { type: 'button', 'aria-label': 'Cambiar nombre de ' + x.nombre, onclick: function () { renombrar(x, L[1]); } }, '✎') : null,
-          yo.d ? h('button', { type: 'button', 'aria-label': (x.activo === false ? 'Volver a usar ' : 'Quitar ') + x.nombre, onclick: function () { quitar(x, L); } }, x.activo === false ? '↺' : '×') : null);
+        return h('span.chip' + (x.activo === false ? '.inactivo' : ''), x.nombre, yo.listas && x.activo !== false ? h('button.ren', { type: 'button', 'aria-label': 'Cambiar nombre de ' + x.nombre, onclick: function () { renombrar(x, L[1]); } }, icono('lapiz')) : null,
+          yo.d ? h('button', { type: 'button', 'aria-label': (x.activo === false ? 'Volver a usar ' : 'Quitar ') + x.nombre, onclick: function () { quitar(x, L); } }, icono(x.activo === false ? 'devolver' : 'x')) : null);
       })) : h('p.sub', 'Todavía no hay ninguna.'), yo.listas ? UI.boton('+ Agregar', function () { App.agregarALista(L[0], 'Agregar a ' + L[1].toLowerCase()); }, 'sec chico') : null));
     });
     el.appendChild(UI.caja('Ingredientes', UI.tabla([{ t: 'Ingrediente', v: function (i) { return h('b', i.nombre); } }, { t: 'Precio hoy (quintal)', n: 1, v: function (i) { var p = c.precioIng(i.id, U.hoy()); return p === null ? UI.pill('Sin precio', 'oro') : U.B(p * 100); } },

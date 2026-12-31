@@ -19,7 +19,9 @@ Los pasos están en [INSTALAR.md](INSTALAR.md).
 | `servidor/Codigo.gs` | El código que se pega en la hoja de Google |
 | `config.js` | El enlace de la hoja de Google |
 | `IMG_3440.png`, `IMG_3465.png` | Los dos logos, tal cual |
-| `vendor/` | Piezas gratis que usa la página para los PDF, el Excel y los gráficos |
+| `vendor/` | Piezas gratis que usa la página: PDF, Excel, gráficos y las letras Fraunces e Inter |
+| `js/iconos.js` | Iconos de línea (Lucide), guardados dentro del programa |
+| `iconos/` | Icono de la app (el toro) y el hierro en claro para el encabezado verde |
 | `pruebas/` | Revisiones automáticas |
 | `Programa de control de ceba.md` | El documento con todo lo que debe hacer el programa |
 | `gestion-ceba.html`, `racion-escalera.html` | Los dos programas anteriores |

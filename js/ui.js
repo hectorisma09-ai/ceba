@@ -34,9 +34,17 @@
   UI.ocupado = function () { return abiertas > 0; };
   UI.alLiberar = function () {};
 
-  UI.boton = function (texto, accion, clase) { return h('button.btn' + (clase ? '.' + clase.split(' ').join('.') : ''), { type: 'button', onclick: accion }, texto); };
+  /* Icono que le toca a un botón según lo que dice. */
+  var ICONO_BOTON = [[/^Imprimir|^Hoja |\(PDF\)$/, 'imprimir'], [/PDF/, 'hoja'], [/Excel|plantilla/i, 'excel'], [/^Borrar/, 'basura'], [/^Corregir|^Cambiar/, 'lapiz'], [/^Devolver/, 'devolver'], [/^Actualizar|^Volver a intentar/, 'refrescar'], [/^Salir/, 'salir']];
+  UI.boton = function (texto, accion, clase, ico) {
+    var mas = typeof texto === 'string' && texto.slice(0, 2) === '+ ';
+    if (mas) { texto = texto.slice(2); ico = 'suma'; }
+    if (!ico && typeof texto === 'string') ICONO_BOTON.some(function (x) { if (x[0].test(texto)) { ico = x[1]; return true; } return false; });
+    return h('button.btn' + (clase ? '.' + clase.split(' ').join('.') : '') + (mas ? '.con-mas' : ''), { type: 'button', onclick: accion }, ico ? icono(ico) : null, h('span', texto));
+  };
   UI.pill = function (texto, color) { return h('span.pill.' + (color || 'gris'), texto); };
-  UI.kpi = function (rotulo, valor, extra, clase) { return h('div.kpi' + (clase ? '.' + clase : ''), h('small', rotulo), h('span.num', valor), extra ? h('em', extra) : null); };
+  /* Indicador. El número no se parte entre "B/." y la cifra. */
+  UI.kpi = function (rotulo, valor, extra, clase) { return h('div.kpi' + (clase ? '.' + clase.split(' ').join('.') : ''), h('small', rotulo), h('span.num', typeof valor === 'string' ? valor.replace(/ /g, '\u00a0') : valor), extra ? h('em', extra) : null); };
   UI.vacio = function (texto) { return h('div.vacio', texto); };
   UI.nota = function (texto, clase) { return h('p.sub' + (clase ? '.' + clase : ''), texto); };
   UI.caja = function (titulo) { var el = h('div.caja', titulo ? h('h3', titulo) : null); for (var i = 1; i < arguments.length; i++) mete(el, arguments[i]); return el; };
@@ -44,14 +52,15 @@
 
   /* Aviso corto abajo. */
   UI.toast = function (texto, tipo) {
-    var zona = document.getElementById('toasts'), t = h('div.toast.' + (tipo || 'ok'), texto);
+    tipo = tipo || 'ok';
+    var zona = document.getElementById('toasts'), t = h('div.toast.' + tipo, icono(tipo === 'ok' ? 'ok' : (tipo === 'mal' ? 'mal' : 'info')), h('span', String(texto).replace(/\s*✓$/, '')));
     zona.appendChild(t);
     setTimeout(function () { t.classList.add('fuera'); setTimeout(function () { t.remove(); }, 400); }, tipo === 'mal' ? 6000 : 2600);
   };
 
   /* Ventana. En el celular ocupa toda la pantalla. */
   UI.modal = function (o) {
-    var caja = h('div.modal' + (o.ancha ? '.ancha' : '') + (o.chica ? '.chica' : ''));
+    var caja = h('div.modal' + (o.ancha ? '.ancha' : '') + (o.chica ? '.chica' : '') + (o.clase ? '.' + o.clase : ''));
     var fondo = h('div.modal-fondo', caja), cerrada = false;
     function cerrar(v, forzar) {
       if (cerrada) return;
@@ -62,7 +71,7 @@
       if (abiertas === 0) UI.alLiberar();
     }
     var cuerpo = h('div.modal-cuerpo'), pie = h('div.modal-pie');
-    caja.appendChild(h('div.modal-cab', h('h2', o.titulo || ''), o.sinX ? null : h('button.cerrar', { type: 'button', 'aria-label': 'Cerrar', onclick: function () { cerrar(); } }, '×')));
+    caja.appendChild(h('div.modal-cab', h('h2', o.titulo || ''), o.sinX ? null : h('button.cerrar', { type: 'button', 'aria-label': 'Cerrar', onclick: function () { cerrar(); } }, icono('x'))));
     caja.appendChild(cuerpo); caja.appendChild(pie);
     var m = { el: caja, cuerpo: cuerpo, pie: pie, cerrar: cerrar,
       botones: function (lista) { pie.innerHTML = ''; (lista || []).forEach(function (b) { if (b) pie.appendChild(b instanceof Node ? b : UI.boton(b.texto, function (ev) { b.accion(m, ev.currentTarget); }, b.clase)); }); pie.style.display = lista && lista.length ? '' : 'none'; } };
@@ -97,7 +106,7 @@
   function opcion(o) { return typeof o === 'object' ? o : { id: o, nombre: o }; }
   UI.campo = function (s) {
     var inp, el, c = { spec: s }, valorChips = s.valor;
-    var rot = s.t ? h('label', s.t, s.req ? h('b.req', ' *') : null) : null;
+    var rot = s.t ? h('label', { title: s.t }, s.t, s.req ? h('b.req', ' *') : null) : null;
     function cambio() { if (el) el.classList.remove('falta'); if (s.alCambiar) s.alCambiar(c.get(), c); }
     if (s.tipo === 'lista') {
       inp = h('select', { onchange: function () {
@@ -155,11 +164,13 @@
       if (s.alEnter) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); s.alEnter(c); } });
     }
     if (s.soloLeer) inp.disabled = true;
-    el = h('div.campo' + (s.ancho ? '.full' : '') + (s.corto ? '.corto' : ''), rot, inp, s.ayuda ? h('small.ayuda', s.ayuda) : null);
+    /* Un rótulo largo ocupa todo el ancho para que no se parta en dos renglones. */
+    el = h('div.campo' + (s.ancho ? '.full' : '') + (s.corto ? '.corto' : '') + (s.t && s.t.length > 22 ? '.larga' : ''), rot, inp, s.ayuda ? h('small.ayuda', s.ayuda) : null);
     c.el = el; c.inp = inp;
     c.vacio = function () { var v = c.get(); return v === null || v === '' || (Array.isArray(v) && !v.length); };
     c.marca = function () { el.classList.add('falta'); };
     c.ver = function (si) { el.style.display = si ? '' : 'none'; c.oculto = !si; };
+    c.rotulo = function (t) { if (!rot) return; rot.firstChild.nodeValue = t; rot.title = t; el.classList.toggle('larga', t.length > 22); };
     c.foco = function () { if (inp.focus) { inp.focus(); if (inp.select) inp.select(); } };
     return c;
   };
@@ -184,12 +195,14 @@
     cols = cols.filter(Boolean);
     var tb = h('tbody');
     filas.forEach(function (f, i) {
-      var tr = h('tr' + (o.alTocar ? '.toca' : '') + (o.claseFila && o.claseFila(f) ? '.' + o.claseFila(f) : ''), cols.map(function (c) { return h('td' + (c.n ? '.n' : '') + (c.cls ? '.' + c.cls : ''), c.v(f, i)); }));
+      var tr = h('tr' + (o.alTocar ? '.toca' : '') + (o.claseFila && o.claseFila(f) ? '.' + o.claseFila(f) : ''), cols.map(function (c) { var td = h('td' + (c.n ? '.n' : '') + (c.cls ? '.' + c.cls : ''), { 'data-t': c.t || null }, c.v(f, i)); if (!td.textContent.trim() && !td.querySelector('button,input,select,svg,img')) td.classList.add('nada'); return td; }));
       if (o.alTocar) tr.addEventListener('click', function () { o.alTocar(f); });
       tb.appendChild(tr);
     });
-    if (o.pie) tb.appendChild(h('tr.total', o.pie.map(function (x, i) { return h('td' + (cols[i] && cols[i].n ? '.n' : ''), x === null || x === undefined ? '' : x); })));
-    return h('div.tw', h('table' + (o.clase ? '.' + o.clase : ''), h('thead', h('tr', cols.map(function (c) { return h('th' + (c.n ? '.n' : ''), c.t); }))), tb));
+    if (o.pie) tb.appendChild(h('tr.total', o.pie.map(function (x, i) { var nada = x === null || x === undefined || x === ''; return h('td' + (cols[i] && cols[i].n ? '.n' : '') + (nada ? '.nada' : ''), { 'data-t': cols[i] && cols[i].t || null }, nada ? '' : x); })));
+    /* Las tablas anchas (4 columnas o más) se ven como tarjetas en el celular. */
+    var fichas = o.fichas === undefined ? cols.length >= 4 : o.fichas;
+    return h('div.tw' + (fichas ? '.fichas' : ''), h('table' + (o.clase ? '.' + o.clase : ''), h('thead', h('tr', cols.map(function (c) { return h('th' + (c.n ? '.n' : ''), c.t); }))), tb));
   };
   /* Lista larga por partes, con botón "Ver más". */
   UI.porPartes = function (filas, pintar, paso) {
@@ -203,9 +216,30 @@
   };
   /* Si lo que se quiere abrir tarda, muestra "un momento". */
   UI.espera = function (boton, promesa) {
-    var txt = boton ? boton.textContent : ''; if (boton) { boton.disabled = true; boton.textContent = 'Un momento…'; }
-    var fin = function () { if (boton) { boton.disabled = false; boton.textContent = txt; } };
+    var antes = boton ? Array.prototype.slice.call(boton.childNodes) : []; if (boton) { boton.disabled = true; boton.textContent = 'Un momento…'; }
+    var fin = function () { if (boton) { boton.disabled = false; boton.textContent = ''; antes.forEach(function (n) { boton.appendChild(n); }); } };
     return promesa.then(function (x) { fin(); return x; }, function (e) { fin(); throw e; });
   };
+
+  /* ---------- Tema claro u oscuro ---------- */
+  UI.tema = function () { return document.documentElement.getAttribute('data-tema') === 'oscuro' ? 'oscuro' : 'claro'; };
+  UI.alTema = function () {};
+  function ponerTema(t) {
+    document.documentElement.setAttribute('data-tema', t);
+    var meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', t === 'oscuro' ? '#143d2f' : '#15694a');
+    Array.prototype.forEach.call(document.querySelectorAll('button.tema'), pintaBotonTema);
+    UI.alTema(t);
+  }
+  function pintaBotonTema(b) { var osc = UI.tema() === 'oscuro'; b.innerHTML = ''; b.appendChild(icono(osc ? 'sol' : 'luna')); b.setAttribute('aria-label', osc ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'); b.title = osc ? 'Modo claro' : 'Modo oscuro'; }
+  /* Botón de sol o luna: lo fuerza a mano y lo deja guardado en este aparato. */
+  UI.botonTema = function () {
+    var b = h('button.tema', { type: 'button', onclick: function () { var t = UI.tema() === 'oscuro' ? 'claro' : 'oscuro'; try { localStorage.setItem('ceba_tema', t); } catch (e) {} ponerTema(t); } });
+    pintaBotonTema(b); return b;
+  };
+  /* Si la persona no ha escogido, sigue al aparato cuando este cambia. */
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)'), sigue = function (e) { var g = null; try { g = localStorage.getItem('ceba_tema'); } catch (x) {} if (g !== 'claro' && g !== 'oscuro') ponerTema(e.matches ? 'oscuro' : 'claro'); };
+    if (mq.addEventListener) mq.addEventListener('change', sigue); else if (mq.addListener) mq.addListener(sigue);
+  }
   window.UI = UI;
 })();

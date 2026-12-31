@@ -45,31 +45,35 @@
   App.registrar('inicio', { t: 'Inicio', orden: 1, pintar: function (el) {
     var c = C(), hoy = U.hoy(), yo = App.yo, ceba = c.enCeba(hoy), corrales = c.corrales();
     App.titulo(el, 'Inicio', 'Hoy es ' + U.fFecha(hoy) + '.');
-    /* 1. Animales hoy */
-    var porCorral = corrales.map(function (k) { return { k: k, n: c.enCorral(k.id, hoy).length }; });
-    el.appendChild(UI.caja('Animales hoy',
-      h('div.kpis', UI.kpi('Total en la ceba', U.corto(ceba.length, 0), null, 'oro'), porCorral.map(function (x) { return UI.kpi(x.k.nombre, U.corto(x.n, 0)); }))));
-    /* 2. Ración de hoy */
+    /* Arriba, en grande: el resultado del último embarque (solo Dueño y Boss) y lo que cuesta cada animal por día. */
     var rac = c.racionDeHoy(hoy).filter(function (x) { return x.n > 0 || x.m || x.t; });
+    var conCosto = rac.filter(function (x) { return x.costo && x.n; }), animalesHoy = U.suma(conCosto, function (x) { return x.n; });
+    var costoDia = animalesHoy ? U.suma(conCosto, function (x) { return x.costo; }) / animalesHoy : null, ult = null, heroes = [];
+    if (yo.dinero) {
+      var emb = c.embarques().filter(function (e) { return e.tipo === 'venta' && e.completa; }); ult = emb[emb.length - 1];
+      for (var i = 0; i < emb.length; i++) if (emb[i].s.fecha >= ult.s.fecha) ult = emb[i];
+      heroes.push(UI.kpi('Resultado del último embarque', ult ? U.B(ult.ganancia) : '—', ult ? 'Ganancia total · ' + U.fFecha(ult.s.fecha) + ' · ' + ult.n + ' animales · ' + c.nombre(ult.v.comprador) : 'Todavía no hay embarques con los datos de la venta.', 'hero' + (ult && ult.ganancia < 0 ? ' rojo' : '')));
+    }
+    heroes.push(UI.kpi('Costo por animal por día', costoDia === null ? '—' : U.B(costoDia), costoDia === null ? 'Sale al anotar la ración de hoy.' : 'Comida de hoy · ' + U.corto(animalesHoy, 0) + ' animales', 'hero'));
+    el.appendChild(h('div.kpis.heroes', heroes));
+    /* El resto, en tarjetas más pequeñas. */
+    var cl = c.costoLbGanada(ceba), chicas = [UI.kpi('Animales en la ceba', U.corto(ceba.length, 0))];
+    corrales.forEach(function (k) { var n = c.enCorral(k.id, hoy).length; if (n) chicas.push(UI.kpi(k.nombre, U.corto(n, 0), 'animales')); });
+    chicas.push(UI.kpi('Costo por libra ganada', cl ? U.B(cl.costo) : '—', cl ? cl.n + ' animales con dos pesos' : 'Faltan dos pesos y gastos'));
+    if (ult) chicas.push(UI.kpi('Ganancia por animal', U.B(ult.porAnimal), 'Último embarque', ult.porAnimal < 0 ? 'rojo' : ''));
+    el.appendChild(h('div.kpis', chicas));
+    if (cl) el.appendChild(UI.nota('El costo por libra ganada es lo gastado sin contar la entrada, entre las libras ganadas.', 'chico'));
+    if (yo.dinero) el.appendChild(UI.acciones(UI.boton('Ver embarques', function () { App.ir('salidas'); }, 'sec', 'salidas')));
+    /* Ración de hoy */
     var si = function (v) { return v ? UI.pill('Anotada', 'verde') : UI.pill('Falta', 'rojo'); };
     el.appendChild(UI.caja('Ración de hoy', UI.tabla([{ t: 'Corral', v: function (x) { return c.nombre(x.corral); } }, { t: 'Mañana', v: function (x) { return si(x.m); } }, { t: 'Tarde', v: function (x) { return si(x.t); } },
       { t: 'Por animal', n: 1, v: function (x) { return x.costo ? U.B(x.costoAnimal) : '—'; } }], rac, { vacio: 'No hay animales anotados en los corrales.' }),
-      UI.nota('“Por animal” es lo que cuesta la comida de hoy para cada animal.', 'chico'), yo.anota ? UI.boton('Anotar ración', function () { App.ir('racion', { abrir: true }); }, 'ancho') : null));
-    /* 3. Libras ganadas por día */
+      UI.nota('“Por animal” es lo que cuesta la comida de hoy para cada animal.', 'chico'), yo.anota ? UI.boton('Anotar ración', function () { App.ir('racion', { abrir: true }); }, 'ancho', 'racion') : null));
+    /* Libras ganadas por día */
     var gan = corrales.map(function (k) { return { k: k, g: c.gdpCorral(k.id, hoy) }; }).filter(function (x) { return x.g; });
     el.appendChild(UI.caja('Libras ganadas por día', UI.tabla([{ t: 'Corral', v: function (x) { return x.k.nombre; } }, { t: 'Lb por día', n: 1, v: function (x) { return h('b', U.fijo(x.g.gdp, 2)); } },
       { t: 'Pesados', n: 1, v: function (x) { return x.g.n + (x.g.porPromedio ? ' (promedio)' : ''); } }], gan, { vacio: 'Se necesitan dos pesajes para sacar las libras ganadas por día.' }),
       UI.nota('Promedio desde el último pesaje.', 'chico')));
-    /* 4. Costo por libra ganada */
-    var cl = c.costoLbGanada(ceba);
-    el.appendChild(UI.caja('Costo por libra ganada', cl ? h('div.kpis', UI.kpi('Animales en ceba', U.B(cl.costo), 'Gastado sin contar la entrada, entre las libras ganadas · ' + cl.n + ' animales con dos pesos', 'oro')) : UI.vacio('Sale cuando haya animales con dos pesos y gastos anotados.')));
-    /* 5. Último embarque: solo Dueño y Boss */
-    if (yo.dinero) {
-      var emb = c.embarques().filter(function (e) { return e.tipo === 'venta' && e.completa; }), ult = emb[emb.length - 1];
-      for (var i = 0; i < emb.length; i++) if (emb[i].s.fecha >= ult.s.fecha) ult = emb[i];
-      el.appendChild(UI.caja('Último embarque', ult ? [h('div.kpis', UI.kpi('Ganancia total', U.B(ult.ganancia), U.fFecha(ult.s.fecha) + ' · ' + ult.n + ' animales · ' + c.nombre(ult.v.comprador), ult.ganancia < 0 ? 'rojo' : 'oro'), UI.kpi('Ganancia por animal', U.B(ult.porAnimal), null, ult.porAnimal < 0 ? 'rojo' : '')),
-        UI.boton('Ver embarques', function () { App.ir('salidas'); }, 'sec ancho')] : UI.vacio('Todavía no hay embarques con los datos de la venta.')));
-    }
     /* 6. Avisos */
     var av = c.pendientes(yo.perfil);
     var peso = { inventario: 0, precio: 1, revisar: 2 }, est = App.est.inicio; av.sort(function (a, b) { return peso[a.clase] - peso[b.clase]; });
@@ -213,7 +217,7 @@
         var precio = porAnimal ? h('input', { type: 'text', inputmode: 'decimal', placeholder: 'Precio B/.', value: x.precio === null || x.precio === undefined ? '' : x.precio, oninput: function () { x.precio = U.num(precio.value); resumen(); } }) : null;
         zona.appendChild(h('div.fila-ed.peso', h('div', h('b', '#' + (x.a.numero || 's/n')), ' ', h('span.gris', [x.a.color, x.a.raza, x.a.ferrete].map(function (k) { return c.nombre(k); }).filter(Boolean).join(' · ') + (x.a.sexo ? ' · ' + (x.a.sexo === 'M' ? 'Macho' : 'Hembra') : '')),
           h('div', (x.a.pesoEntrada ? U.lb(x.a.pesoEntrada) + ' lb ' : ''), puede ? h('button.lnk', { type: 'button', onclick: function () { unAnimal(i); } }, 'Corregir') : null)),
-          precio || h('span'), (puede && (!x.viejo || yo.d)) ? h('button.quitar', { type: 'button', 'aria-label': 'Quitar', onclick: function () { if (x.viejo) quitados.push(x.a.id); filas.splice(i, 1); verFilas(); resumen(); } }, '×') : h('span')));
+          precio || h('span'), (puede && (!x.viejo || yo.d)) ? h('button.quitar', { type: 'button', 'aria-label': 'Quitar', onclick: function () { if (x.viejo) quitados.push(x.a.id); filas.splice(i, 1); verFilas(); resumen(); } }, icono('x')) : h('span')));
       });
       if (!filas.length) zona.appendChild(UI.vacio('Agregue los animales uno por uno.'));
       if (puede) zona.appendChild(UI.boton('+ Agregar animal', function () { unAnimal(-1); }, 'sec ancho'));
@@ -231,7 +235,7 @@
       if (!fp) return;
       var v = { forma: fp.c.forma.get(), monto: fp.c.monto.get(), gastos: fp.c.gastos.get() }, n = filas.length || 1, extra = U.n0(v.gastos) / n, txt;
       fp.c.monto.ver(v.forma !== 'animal');
-      fp.c.monto.el.querySelector('label').firstChild.nodeValue = v.forma === 'lote' ? 'Monto de todo el lote (B/.)' : 'Monto por cabeza (B/.)';
+      fp.c.monto.rotulo(v.forma === 'lote' ? 'Monto de todo el lote (B/.)' : 'Monto por cabeza (B/.)');
       if (v.forma === 'lote') txt = v.monto === null ? 'Falta el monto del lote.' : 'A cada animal le tocan ' + U.B(v.monto / n + extra) + '.';
       else if (v.forma === 'cabeza') txt = v.monto === null ? 'Falta el monto por cabeza.' : 'Cada animal queda en ' + U.B(v.monto + extra) + '.';
       else { var faltan = filas.filter(function (x) { return x.precio === null || x.precio === undefined; }).length; txt = faltan ? 'Falta el precio de ' + faltan + ' animal' + (faltan > 1 ? 'es' : '') + '.' : 'Total del grupo: ' + U.B(U.suma(filas, function (x) { return x.precio; }) + U.n0(v.gastos)) + '.'; }
@@ -239,7 +243,7 @@
     }
     if (yo.d) {
       fp = UI.form([{ id: 'forma', t: 'Forma de poner el precio', tipo: 'chips', opciones: FORMAS, valor: ep.forma || 'lote', ancho: true, alCambiar: function () { verFilas(); resumen(); } },
-        { id: 'monto', t: 'Monto (B/.)', tipo: 'dinero', valor: ep.monto, alCambiar: resumen }, { id: 'gastos', t: 'Gastos de la compra: comisión, transporte, guías (B/.)', tipo: 'dinero', valor: ep.gastos, alCambiar: resumen }]);
+        { id: 'monto', t: 'Monto (B/.)', tipo: 'dinero', valor: ep.monto, alCambiar: resumen }, { id: 'gastos', t: 'Gastos de la compra (B/.)', ayuda: 'Comisión, transporte, guías.', tipo: 'dinero', valor: ep.gastos, alCambiar: resumen }]);
       zonaPrecio.appendChild(h('div.caja', h('h3', 'Precio de entrada'), UI.nota('Esta parte solo la ve y la llena el Dueño. Los de cría propia también llevan precio.', 'chico'), fp.el, res));
     } else if (yo.b && id) {
       var as = c.animalesDeEntrada(id), tot = U.suma(as, function (a) { return c.precioEntrada(a.id) || 0; });
@@ -330,13 +334,13 @@
 
   App.editarConteo = function (id) {
     var c = C(), x = id ? c.reg('conteos', id) : { id: U.id('k'), fecha: U.hoy(), corral: '', contados: null };
-    var res = h('div.calc', 'Escoja el corral y escriba cuántos contó.');
+    var res = h('div.calc');
     var f = UI.form([{ id: 'fecha', t: 'Fecha', tipo: 'fecha', req: true, valor: x.fecha, alCambiar: ver }, App.campoLista('corral', 'Corral', 'corrales', x.corral, { req: true, alCambiar: ver, agregar: null }),
       { id: 'contados', t: 'Animales contados', tipo: 'entero', req: true, valor: x.contados, alCambiar: ver, grande: true }, { id: 'nota', t: 'Nota', valor: x.nota, ancho: true },
       (id && c.conteo(x).diferencia !== 0) ? { id: 'revisado', t: '¿Ya se revisó la diferencia?', tipo: 'chips', opciones: [{ id: 'no', nombre: 'Por revisar' }, { id: 'si', nombre: 'Ya se revisó' }], valor: x.revisado ? 'si' : 'no', ancho: true } : null]);
     function ver() {
       var v = { fecha: f.c.fecha.get(), corral: f.c.corral.get(), contados: f.c.contados.get() }; res.innerHTML = '';
-      if (!v.corral || !U.fechaOk(v.fecha)) { res.textContent = 'Escoja el corral y escriba cuántos contó.'; return; }
+      if (!v.corral || !U.fechaOk(v.fecha)) return;   /* sin datos, la caja de la cuenta no se muestra */
       var r = c.conteo(v);
       res.appendChild(h('span', 'El programa tiene anotados ', h('b', r.anotados)));
       if (v.contados !== null) res.appendChild(h('span' + (r.diferencia ? '.alerta' : ''), r.diferencia ? r.texto + '. Queda “por revisar”.' : 'Cuadra.'));

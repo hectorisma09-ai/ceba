@@ -33,14 +33,14 @@
     var f = UI.form([{ id: 'fecha', t: 'Fecha', tipo: 'fecha', req: true, valor: x.fecha, alCambiar: function () { f.c.corrales.opciones(opCorrales()); verCorrales(); } },
       { id: 'turno', t: 'Turno', tipo: 'chips', opciones: TURNOS, valor: x.turno, req: true, alCambiar: calc },
       { id: 'dieta', t: 'Dieta', tipo: 'lista', req: true, ancho: true, valor: x.dieta, opciones: C().activos('dietas', x.dieta), alCambiar: calc },
-      { id: 'corrales', t: 'Corrales (puede escoger varios si es la misma mezcla)', tipo: 'multi', req: true, ancho: true, valor: Object.keys(filas), opciones: opCorrales(), alCambiar: verCorrales },
+      { id: 'corrales', t: 'Corrales', ayuda: 'Puede escoger varios si es la misma mezcla.', tipo: 'multi', req: true, ancho: true, valor: Object.keys(filas), opciones: opCorrales(), alCambiar: verCorrales },
       zonaCorr,
       { id: 'forma', t: 'Cómo la quiere anotar', tipo: 'chips', ancho: true, valor: x.forma === 'lb' ? 'lb' : 'pct', opciones: [{ id: 'pct', nombre: 'Por porcentaje' }, { id: 'lb', nombre: 'Por libras' }], alCambiar: function (v) { rotValor(); calc(); } },
       { id: 'valor', t: 'Porcentaje de la ración completa', tipo: 'num', req: true, valor: x.valor, grande: true, alCambiar: calc },
       { id: 'nota', t: 'Nota', valor: x.nota, ancho: true }]);
     function fechaF() { var v = f ? f.c.fecha.get() : x.fecha; return U.fechaOk(v) ? v : U.hoy(); }
     function opCorrales() { var fe = fechaF(); return C().corrales().concat(DB('listas').filter(function (l) { return l.lista === 'corrales' && l.activo === false && filas[l.id]; })).map(function (k) { return { id: k.id, nombre: k.nombre, extra: '(' + C().enCorral(k.id, fe).length + ')' }; }); }
-    function rotValor() { var lb = f.c.forma.get() === 'lb'; f.c.valor.el.querySelector('label').firstChild.nodeValue = lb ? 'Libras de mezcla que se dieron' : 'Porcentaje de la ración completa'; f.c.valor.inp.placeholder = lb ? 'Ej. 412.5' : 'Ej. 50'; }
+    function rotValor() { var lb = f.c.forma.get() === 'lb'; f.c.valor.rotulo(lb ? 'Libras de mezcla que se dieron' : 'Porcentaje de la ración completa'); f.c.valor.inp.placeholder = lb ? 'Ej. 412.5' : 'Ej. 50'; }
     function verCorrales() {
       var ids = f.c.corrales.get(), fe = fechaF(); zonaCorr.innerHTML = '';
       Object.keys(filas).forEach(function (k) { if (ids.indexOf(k) < 0) delete filas[k]; });
@@ -63,7 +63,7 @@
     }
     function calc() {
       res.innerHTML = ''; var r = armar(), c = C();
-      if (!r.dieta || !r.corrales.length) { res.appendChild(h('div.calc', 'Escoja la dieta y los corrales para ver la cuenta.')); return; }
+      if (!r.dieta || !r.corrales.length) return;   /* sin datos, la caja de la cuenta no se muestra */
       var k = c.racion(r);
       res.appendChild(h('div.calc', h('span', 'Animales ', h('b', U.corto(k.animales, 0))), h('span', 'Ración completa ', h('b', U.lb(k.completa) + ' lb')),
         r.valor === null ? h('span', 'Escriba ' + (r.forma === 'lb' ? 'las libras' : 'el porcentaje') + '.') : [h('span', 'Se dan ', h('b', U.lb(k.lb) + ' lb')), h('span', 'Es el ', h('b', U.pct(k.pct))), h('span', 'Por animal ', h('b', U.lb(k.lbPorAnimal) + ' lb')),
@@ -114,7 +114,7 @@
       ings.forEach(function (i, n) {
         var sel = UI.campo({ id: 'i', tipo: 'lista', valor: i.ing, opciones: function () { return C().activos('ingredientes', i.ing); }, agregar: function () { return App.editarIngrediente(null); }, alCambiar: function (v) { i.ing = v; } });
         var pc = h('input', { type: 'text', inputmode: 'decimal', placeholder: '%', value: i.pct === null ? '' : i.pct, 'aria-label': 'Porcentaje', oninput: function () { i.pct = U.num(pc.value); suma(); } });
-        zona.appendChild(h('div.fila-ed.ing', sel.inp, pc, h('button.quitar', { type: 'button', 'aria-label': 'Quitar', onclick: function () { ings.splice(n, 1); ver(); } }, '×')));
+        zona.appendChild(h('div.fila-ed.ing', sel.inp, pc, h('button.quitar', { type: 'button', 'aria-label': 'Quitar', onclick: function () { ings.splice(n, 1); ver(); } }, icono('x'))));
       });
       zona.appendChild(UI.boton('+ Agregar ingrediente', function () { ings.push({ ing: '', pct: null }); ver(); }, 'sec ancho')); suma();
     }
@@ -146,7 +146,7 @@
   }
   function pintarEscalera(el, est) {
     var c = C(), yo = App.yo, d = c.reg('dietas', est.dieta) || DB('dietas')[0];
-    el.appendChild(h('button.lnk', { type: 'button', onclick: function () { est.vista = ''; App.pintar(); } }, '‹ Volver a las dietas'));
+    el.appendChild(h('button.lnk', { type: 'button', onclick: function () { est.vista = ''; App.pintar(); } }, icono('atras'), 'Volver a las dietas'));
     App.titulo(el, 'Ración escalera', 'Cuántas libras de cada ingrediente lleva la mezcla en cada porcentaje.');
     if (!d) { el.appendChild(UI.vacio('No hay dietas.')); return; }
     if (est.animales === undefined) { est.corrales = []; est.animales = null; }
@@ -161,10 +161,10 @@
     function ver() {
       zona.innerHTML = ''; var x = datos(), cc = C();
       if (!x) { zona.appendChild(UI.vacio('Esa dieta no tiene receta.')); return; }
-      if (!x.animales) { zona.appendChild(h('div.aviso', 'Escoja los corrales o escriba cuántos animales son.')); return; }
+      if (!x.animales) { zona.appendChild(UI.nota('Escoja los corrales o escriba cuántos animales son.')); return; }
       zona.appendChild(UI.acciones(UI.boton('Imprimir escalera (PDF)', function () { App.Salida.hojaEscalera(datos()); }), UI.boton('Hoja de mezcla', function () { App.hojaMezcla(est.dieta, { animales: est.animales, corrales: est.corrales }); }, 'sec')));
       var min = x.niv[0], max = x.niv[x.niv.length - 1];
-      zona.appendChild(h('div.hoja', h('div.hoja-cab', h('img', { src: App.LOGO_HIERRO, alt: '' }), h('div.tit', h('div.t2', 'Ración escalera'), h('div.t1', 'Dieta ' + x.dieta), h('div.t3', U.corto(x.animales, 0) + ' animales' + (x.corrales.length ? ' · ' + x.corrales.join(', ') : '') + ' · ración completa ' + U.lb(x.esc.base) + ' lb (' + U.lb(x.rec.lbAnimal) + ' lb por animal)')), h('img', { src: App.LOGO_TORO, alt: '' })),
+      zona.appendChild(h('div.hoja', h('div.hoja-cab', h('img', { src: App.LOGO_HIERRO_CLARO, alt: '' }), h('div.tit', h('div.t2', 'Ración escalera'), h('div.t1', 'Dieta ' + x.dieta), h('div.t3', U.corto(x.animales, 0) + ' animales' + (x.corrales.length ? ' · ' + x.corrales.join(', ') : '') + ' · ración completa ' + U.lb(x.esc.base) + ' lb (' + U.lb(x.rec.lbAnimal) + ' lb por animal)')), h('img', { src: App.LOGO_TORO, alt: '' })),
         h('div.mezclas', x.esc.niveles.map(function (n) {
           return h('div.mz', h('div.mz-cab', { style: { background: App.colorPct(n.pct, min, max) } }, h('span.p', U.corto(n.pct, 1), h('sup', '%')), h('span.t', U.lb(n.total) + ' lb')),
             h('table', h('tbody', n.ings.map(function (i) { return h('tr', h('td', cc.nombre(i.ing)), h('td.q', U.fijo(i.lb, 1))); })), h('tfoot', h('tr', h('td', 'Por animal'), h('td.q', U.fijo(n.lbAnimal, 2) + ' lb')))));
@@ -177,7 +177,7 @@
   App.hojaMezcla = function (dieta, base) {
     var est = Object.assign({ animales: null, corrales: [], forma: 'pct', valor: 100 }, base || {}), zona = h('div');
     var f = UI.form([{ id: 'dieta', t: 'Dieta', tipo: 'lista', sinVacio: true, ancho: true, valor: dieta, opciones: C().activos('dietas', dieta), alCambiar: ver }].concat(eligeCantidad(est, ver)).concat([
-      { id: 'forma', t: 'La mezcla es', tipo: 'chips', ancho: true, valor: 'pct', opciones: [{ id: 'pct', nombre: 'Un porcentaje' }, { id: 'lb', nombre: 'Tantas libras' }], alCambiar: function (v) { f.c.valor.el.querySelector('label').firstChild.nodeValue = v === 'lb' ? 'Libras de mezcla' : 'Porcentaje'; ver(); } },
+      { id: 'forma', t: 'La mezcla es', tipo: 'chips', ancho: true, valor: 'pct', opciones: [{ id: 'pct', nombre: 'Un porcentaje' }, { id: 'lb', nombre: 'Tantas libras' }], alCambiar: function (v) { f.c.valor.rotulo(v === 'lb' ? 'Libras de mezcla' : 'Porcentaje'); ver(); } },
       { id: 'valor', t: 'Porcentaje', tipo: 'num', valor: 100, grande: true, alCambiar: ver }]));
     function datos() {
       var c = C(), v = { dieta: f.c.dieta.get(), forma: f.c.forma.get(), valor: f.c.valor.get() }, rec = c.receta(v.dieta, U.hoy()); if (!rec || v.valor === null) return null;

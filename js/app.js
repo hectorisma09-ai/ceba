@@ -1,8 +1,10 @@
 /* Armazón del programa: entrada con clave, encabezado con los logos, menú y guardado. */
 (function () {
   'use strict';
-  var LOGO_HIERRO = 'IMG_3440.png', LOGO_TORO = 'IMG_3465.png';
-  var App = { secciones: [], est: {}, seccion: 'inicio', C: null, DB: {}, yo: null, pendiente: false, LOGO_HIERRO: LOGO_HIERRO, LOGO_TORO: LOGO_TORO };
+  /* El hierro original es verde oscuro: va en el papel (PDF y hojas). Sobre el encabezado verde va su versión clara. */
+  var LOGO_HIERRO = 'IMG_3440.png', LOGO_TORO = 'IMG_3465.png', LOGO_HIERRO_CLARO = 'iconos/hierro-claro.png';
+  var App = { secciones: [], est: {}, seccion: 'inicio', C: null, DB: {}, yo: null, pendiente: false, LOGO_HIERRO: LOGO_HIERRO, LOGO_TORO: LOGO_TORO, LOGO_HIERRO_CLARO: LOGO_HIERRO_CLARO };
+  var ICONOS = { inicio: 'casa', racion: 'racion', pesajes: 'pesajes', animales: 'animales', entradas: 'entradas', movimientos: 'movimientos', dietas: 'dietas', sanitario: 'sanitario', facturas: 'facturas', inventario: 'inventario', salidas: 'salidas', reportes: 'reportes', listas: 'listas', excel: 'excel', mas: 'ajustes' };
   var $ = function (id) { return document.getElementById(id); };
 
   App.registrar = function (id, def) { def.id = id; App.secciones.push(def); App.est[id] = App.est[id] || {}; };
@@ -11,9 +13,9 @@
   /* Los dos logos juntos, el hierro a la izquierda y el toro a la derecha, con el nombre en el centro. */
   App.marca = function (clase, abajo) {
     return h('div.marca.' + clase,
-      h('img.logo', { src: LOGO_HIERRO, alt: 'Hierro de la finca' }),
+      h('img.logo', { src: LOGO_HIERRO_CLARO, alt: 'Hierro de la finca' }),
       h('div.marca-txt', h('div.eyebrow', 'Ceba estabulada'), h('h1', App.nombre()), abajo || null),
-      h('img.logo', { src: LOGO_TORO, alt: 'Toro de la ceba' }));
+      h('img.logo', { src: LOGO_TORO, alt: 'Toro de la ceba' }), UI.botonTema());
   };
 
   /* ---------- Entrada: solo pide la clave ---------- */
@@ -48,15 +50,34 @@
     document.body.classList.add('dentro');
     $('entrada').style.display = 'none'; $('entrada').innerHTML = ''; $('app').style.display = '';
     var cab = $('cabecera'); cab.innerHTML = '';
-    cab.appendChild(App.marca('cab', h('div.quien', h('span#senal.senal'), h('span', App.yo.nombre), h('button.lnk', { type: 'button', onclick: salir }, 'Salir'))));
-    var nav = $('menu'); nav.innerHTML = '';
+    cab.appendChild(App.marca('cab'));
+    cab.appendChild(h('div.estado', h('span.senal', { id: 'senal' }), h('span', App.yo.nombre, ' · ', h('button.lnk', { type: 'button', onclick: salir }, 'Salir'))));
     var vis = visibles(); if (!vis.some(function (s) { return s.id === App.seccion; })) App.seccion = 'inicio';
-    vis.forEach(function (s) { nav.appendChild(h('button', { type: 'button', role: 'tab', 'data-s': s.id, 'aria-selected': s.id === App.seccion ? 'true' : 'false', onclick: function () { App.ir(s.id); } }, s.t)); });
-    senal(); App.pintar();
+    /* Pantallas anchas: todas las partes arriba. */
+    var nav = $('menu'); nav.innerHTML = '';
+    vis.forEach(function (s) { nav.appendChild(h('button', { type: 'button', role: 'tab', 'data-s': s.id, 'aria-selected': 'false', onclick: function () { App.ir(s.id); } }, s.t)); });
+    /* Celular: barra de abajo con las partes principales y "Más" para el resto. */
+    var barra = $('barra'); barra.innerHTML = '';
+    var cabenTodas = vis.length <= 5, principales = cabenTodas ? vis : vis.slice(0, 4);
+    resto = cabenTodas ? [] : vis.slice(4);
+    principales.forEach(function (s) { barra.appendChild(h('button', { type: 'button', 'data-s': s.id, onclick: function () { App.ir(s.id); } }, icono(ICONOS[s.id] || 'listas'), h('span', s.t))); });
+    if (resto.length) barra.appendChild(h('button', { type: 'button', 'data-s': '__mas', 'aria-label': 'Más partes del programa', onclick: abrirMas }, icono('mas'), h('span', 'Más')));
+    marcarMenu(); senal(); App.pintar();
+  }
+  var resto = [];
+  function marcarMenu() {
+    var id = App.seccion, enResto = resto.some(function (s) { return s.id === id; });
+    Array.prototype.forEach.call($('menu').children, function (b) { b.setAttribute('aria-selected', b.getAttribute('data-s') === id ? 'true' : 'false'); });
+    Array.prototype.forEach.call($('barra').children, function (b) { var s = b.getAttribute('data-s'); b.classList.toggle('on', s === id || (s === '__mas' && enResto)); });
+  }
+  function abrirMas() {
+    var m = UI.modal({ titulo: 'Más', chica: true, clase: 'abajo', sinFoco: true, cuerpo: h('div.mas-lista',
+      resto.map(function (s) { return h('button' + (s.id === App.seccion ? '.on' : ''), { type: 'button', 'data-s': s.id, onclick: function () { m.cerrar(); App.ir(s.id); } }, icono(ICONOS[s.id] || 'listas'), h('span', s.t)); }),
+      h('button.rojo', { type: 'button', onclick: function () { m.cerrar(); salir(); } }, icono('salir'), h('span', 'Salir'))) });
   }
   App.ir = function (id, datos) {
     App.seccion = id; App.est[id].fresco = true; if (datos) Object.assign(App.est[id], datos);
-    Array.prototype.forEach.call($('menu').children, function (b) { var on = b.getAttribute('data-s') === id; b.setAttribute('aria-selected', on ? 'true' : 'false'); if (on && b.scrollIntoView) b.scrollIntoView({ inline: 'center', block: 'nearest' }); });
+    marcarMenu();
     App.pintar(); window.scrollTo(0, 0);
   };
   App.pintar = function () {
@@ -98,7 +119,7 @@
         }, function (e) {
           velo.remove();
           if (e.cod === 'sesion') { listo(false); return; }
-          var caja = h('div.falla', h('b', 'NO SE GUARDÓ'), h('p', e.aviso), h('p.chico', e.red ? 'Lo que escribió sigue en la pantalla. Revise la señal y vuelva a intentar.' : 'Lo que escribió sigue en la pantalla.'),
+          var caja = h('div.falla', h('b', icono('mal'), 'NO SE GUARDÓ'), h('p', e.aviso), h('p.chico', e.red ? 'Lo que escribió sigue en la pantalla. Revise la señal y vuelva a intentar.' : 'Lo que escribió sigue en la pantalla.'),
             h('div.acciones', UI.boton('Cerrar', function () { fondo.remove(); listo(false); }, 'sec'), UI.boton('Volver a intentar', function () { fondo.remove(); intento(); }, 'maiz')));
           var fondo = h('div.falla-fondo', caja); document.body.appendChild(fondo);
         });
@@ -143,6 +164,7 @@
   App.fechaCorta = function (iso) { return U.fFecha(iso); };
 
   /* ---------- Arranque ---------- */
+  UI.alTema = function () { if (document.body.classList.contains('dentro') && !UI.ocupado()) App.pintar(); };   /* los gráficos toman los colores del tema */
   Api.alCambiar = refrescar;
   Api.alEstado = senal;
   Api.alSalir = function (aviso) { pintarEntrada(aviso === 'Hay que entrar con la clave.' ? '' : aviso); };
