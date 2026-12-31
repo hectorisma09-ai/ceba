@@ -74,6 +74,7 @@
   function resumen(tabla, o) {
     if (!o) return ''; var c = C();
     if (tabla === 'animales') return '#' + (o.numero || 's/n');
+    if (tabla === 'ajustes') { var aj = AJ.filter(function (x) { return x[0] === o.id; })[0]; return (aj ? aj[1] : o.id) + ': ' + valor('valor', o.valor); }
     if (o.nombre) return o.nombre;
     var p = []; if (o.fecha) p.push(U.fFecha(o.fecha)); if (o.animal) p.push(c.rotulo(o.animal)); if (o.corral) p.push(c.nombre(o.corral)); if (o.peso) p.push(U.lb(o.peso) + ' lb'); if (o.monto) p.push(U.B(o.monto)); if (o.dieta) p.push(c.nombre(o.dieta)); if (Array.isArray(o.animales)) p.push(o.animales.length + ' animales');
     return p.join(' · ');
@@ -84,8 +85,9 @@
   }
   App.registrar('mas', { t: 'Ajustes', orden: 20, ver: function (yo) { return yo.d; }, pintar: function (el, est) {
     est.tab = est.tab || 'hist';
+    if (est.fresco) { est.fresco = false; est.h = null; est.c = null; }      /* al entrar, se trae lo último */
     App.titulo(el, 'Ajustes del dueño', 'Historial, claves, ajustes y copias. Esto solo lo ve el dueño.');
-    el.appendChild(UI.pestanas([{ id: 'hist', t: 'Historial' }, { id: 'claves', t: 'Claves' }, { id: 'ajustes', t: 'Ajustes' }, { id: 'copias', t: 'Copias' }], est.tab, function (t) { est.tab = t; App.pintar(); }));
+    el.appendChild(UI.pestanas([{ id: 'hist', t: 'Historial' }, { id: 'claves', t: 'Claves' }, { id: 'ajustes', t: 'Ajustes' }, { id: 'copias', t: 'Copias' }], est.tab, function (t) { est.tab = t; est.h = null; est.c = null; App.pintar(); }));
     ({ hist: historial, claves: claves, ajustes: ajustes, copias: copias })[est.tab](el, est);
   } });
 

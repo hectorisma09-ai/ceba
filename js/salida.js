@@ -92,7 +92,7 @@
             styles: Object.assign({}, ESTILO, b.cols.length > 8 ? { fontSize: 8, cellPadding: 1.3 } : {}), headStyles: Object.assign({}, CAB, b.cols.length > 8 ? { fontSize: 7.2 } : {}), footStyles: { fillColor: [242, 239, 230], textColor: [27, 24, 21], fontStyle: 'bold' }, alternateRowStyles: { fillColor: [250, 249, 245] }, columnStyles: estilos,
             didParseCell: function (d) { if (d.section !== 'body' && b.cols[d.column.index] && b.cols[d.column.index].n) d.cell.styles.halign = 'right'; } });
           y = doc.lastAutoTable.finalY + 6;
-        } else if (b.tipo === 'grafico' && b.etiquetas.length) { var alto = (W - 2 * m) * 620 / 1400; tituloBloque(b.titulo); cabe(alto + 4); doc.addImage(imagenGrafico(b), 'PNG', m, y, W - 2 * m, alto, undefined, 'FAST'); y += alto + 6; }
+        } else if (b.tipo === 'grafico' && b.etiquetas.length) { var alto = (W - 2 * m) * 620 / 1400; cabe(alto + 12); tituloBloque(b.titulo); doc.addImage(imagenGrafico(b), 'PNG', m, y, W - 2 * m, alto, undefined, 'FAST'); y += alto + 6; }
       });
       bajar(doc, rep.archivo || 'reporte');
     });
@@ -125,17 +125,18 @@
   S.hojaEscalera = function (x) {
     return conLogos(function (lg) {
       var c = App.C, doc = nuevoPdf(true), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), m = 10, niv = x.esc.niveles, min = x.niv[0], max = x.niv[x.niv.length - 1];
-      var lineas = [U.corto(x.animales, 0) + ' animales' + (x.corrales.length ? ' - ' + x.corrales.join(', ') : ''), 'Racion completa: ' + U.lb(x.esc.base) + ' lb (' + U.lb(x.rec.lbAnimal) + ' lb por animal) - ' + U.fFecha(U.hoy())];
+      var lineas = [U.corto(x.animales, 0) + ' animales' + (x.corrales.length ? ' - ' + x.corrales.join(', ') : ''), 'Ración completa: ' + U.lb(x.esc.base) + ' lb (' + U.lb(x.rec.lbAnimal) + ' lb por animal) - ' + U.fFecha(U.hoy())];
       var nIng = x.rec.ings.length, porFila = niv.length <= 4 ? niv.length : (niv.length <= 10 ? Math.ceil(niv.length / 2) : 5), filasPag = 2, sep = 4, ancho = (W - 2 * m - sep * (porFila - 1)) / porFila;
-      var y0 = encabezado(doc, lg, 'Racion escalera - dieta ' + x.dieta, lineas, 24), altoDisp = (H - y0 - 12 - sep) / filasPag, altoFila = Math.min(7, (altoDisp - 11 - 6.5) / Math.max(nIng, 1)), fs = Math.max(7, Math.min(11.5, altoFila * 2.1));
+      var y0 = encabezado(doc, lg, 'Ración escalera - dieta ' + x.dieta, lineas, 24), altoDisp = (H - y0 - 17 - sep) / filasPag, altoFila = Math.min(7, (altoDisp - 11 - 6.5) / Math.max(nIng, 1)), fs = Math.max(7, Math.min(11.5, altoFila * 2.1));
       niv.forEach(function (n, i) {
-        var enPag = i % (porFila * filasPag); if (i && !enPag) { doc.addPage(); y0 = encabezado(doc, lg, 'Racion escalera - dieta ' + x.dieta, lineas, 24); }
+        var enPag = i % (porFila * filasPag); if (i && !enPag) { doc.addPage(); y0 = encabezado(doc, lg, 'Ración escalera - dieta ' + x.dieta, lineas, 24); }
         var col = enPag % porFila, fil = Math.floor(enPag / porFila), xx = m + col * (ancho + sep), yy = y0 + fil * (altoDisp + sep), rgb = rgbPct(n.pct, min, max);
         doc.setFillColor(rgb[0], rgb[1], rgb[2]); doc.rect(xx, yy, ancho, 11, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(19); doc.text(U.corto(n.pct, 1) + '%', xx + 2.2, yy + 8.2); doc.setFontSize(11); doc.text(U.lb(n.total) + ' lb', xx + ancho - 2.2, yy + 7.6, { align: 'right' });
         doc.autoTable({ startY: yy + 11, margin: { left: xx, top: 14, bottom: 8 }, tableWidth: ancho, pageBreak: 'avoid', body: n.ings.map(function (g) { return [L(c.nombre(g.ing)), U.fijo(g.lb, 1)]; }), foot: [['Por animal', U.fijo(n.lbAnimal, 2) + ' lb']],
           styles: { font: 'helvetica', fontSize: fs, cellPadding: { top: Math.max(0.4, (altoFila - fs * 0.3528 * 1.15) / 2), bottom: Math.max(0.4, (altoFila - fs * 0.3528 * 1.15) / 2), left: 1.6, right: 1.6 }, lineColor: LINEA, lineWidth: 0.15, textColor: [27, 24, 21], overflow: 'ellipsize' },
           columnStyles: { 0: { cellWidth: ancho * 0.62 }, 1: { halign: 'right', fontStyle: 'bold', fontSize: fs + 1 } }, alternateRowStyles: { fillColor: [250, 249, 245] }, footStyles: { fillColor: [253, 246, 227], textColor: [27, 24, 21], fontStyle: 'bold', fontSize: Math.max(6.5, fs - 1.5) },
-          didParseCell: function (d) { if (d.section === 'foot' && d.column.index === 1) d.cell.styles.halign = 'right'; }, tableLineColor: LINEA, tableLineWidth: 0.3 });
+          didParseCell: function (d) { if (d.section === 'foot' && d.column.index === 1) d.cell.styles.halign = 'right';
+            if (d.section === 'body' && d.column.index === 0) { var tam = fs, cabe = ancho * 0.62 - 3.4; doc.setFont('helvetica', 'normal'); doc.setFontSize(tam); while (tam > 5.5 && doc.getTextWidth(String(d.cell.raw)) > cabe) { tam -= 0.25; doc.setFontSize(tam); } d.cell.styles.fontSize = tam; } }, tableLineColor: LINEA, tableLineWidth: 0.3 });
       });
       bajar(doc, 'escalera-' + U.norm(x.dieta).replace(/\s+/g, '-'));
     });
@@ -147,10 +148,10 @@
       doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(MONTE[0], MONTE[1], MONTE[2]);
       doc.text(L('Mezcla de ' + U.lb(x.total) + ' lb (' + U.fijo(x.total / 100, 2) + ' quintales)' + (x.pct !== null ? ' - ' + U.pct(x.pct) : '')), 12, y + 4); y += 7;
       if (x.lbAnimal !== null) { doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(GRIS[0], GRIS[1], GRIS[2]); doc.text(L(U.lb(x.lbAnimal) + ' lb por animal'), 12, y + 3.5); y += 6; }
-      doc.autoTable({ startY: y + 2, margin: { left: 12, right: 12, bottom: 14 }, head: [['Ingrediente', '%', 'Libras', 'Quintales', 'Bascula acumulada', 'Listo']], body: x.ings.map(function (i) { return [L(i.nombre), U.corto(i.pct, 2), U.fijo(i.lb, 1), U.fijo(i.lb / 100, 2), U.fijo(i.acum, 1), '']; }), foot: [['Total', '', U.fijo(x.total, 1), U.fijo(x.total / 100, 2), '', '']],
+      doc.autoTable({ startY: y + 2, margin: { left: 12, right: 12, bottom: 14 }, head: [['Ingrediente', '%', 'Libras', 'Quintales', 'Báscula acumulada', 'Listo']], body: x.ings.map(function (i) { return [L(i.nombre), U.corto(i.pct, 2), U.fijo(i.lb, 1), U.fijo(i.lb / 100, 2), U.fijo(i.acum, 1), '']; }), foot: [['Total', '', U.fijo(x.total, 1), U.fijo(x.total / 100, 2), '', '']],
         styles: Object.assign({}, ESTILO, { fontSize: 13, cellPadding: 3 }), headStyles: Object.assign({}, CAB, { fontSize: 10 }), footStyles: { fillColor: [253, 246, 227], textColor: [27, 24, 21], fontStyle: 'bold', fontSize: 13 }, alternateRowStyles: { fillColor: [250, 249, 245] },
         columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right', fontStyle: 'bold', fontSize: 15, textColor: MONTE }, 3: { halign: 'right' }, 4: { halign: 'right', textColor: GRIS }, 5: { cellWidth: 16 } }, didParseCell: function (d) { if (d.section !== 'body' && d.column.index > 0 && d.column.index < 5) d.cell.styles.halign = 'right'; } });
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(GRIS[0], GRIS[1], GRIS[2]); doc.text('La bascula acumulada es lo que debe marcar la bascula despues de echar cada ingrediente, sin vaciarla.', 12, doc.lastAutoTable.finalY + 6);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(GRIS[0], GRIS[1], GRIS[2]); doc.text('La báscula acumulada es lo que debe marcar la báscula después de echar cada ingrediente, sin vaciarla.', 12, doc.lastAutoTable.finalY + 6);
       bajar(doc, 'mezcla-' + U.norm(x.dieta).replace(/\s+/g, '-'));
     });
   };
@@ -161,7 +162,7 @@
       var doc = nuevoPdf(false), y = encabezado(doc, lg, 'Hoja de pesaje', [x.corral ? 'Corral: ' + x.corral + ' - ' + x.filas.length + ' animales' : '']);
       y = renglon(doc, y, x.corral ? ['Fecha:', 'Tipo de pesaje:'] : ['Fecha:', 'Corral:', 'Tipo:']);
       var filas = x.filas.length ? x.filas.map(function (f, i) { return [i + 1, L(f.numero), L(f.color), L(f.ferrete), f.anterior, '', '']; }) : Array.from({ length: 56 }, function (_, i) { return [i + 1, '', '', '', '', '', '']; });
-      doc.autoTable({ startY: y, margin: { left: 12, right: 12, top: 14, bottom: 14 }, head: [['', 'Numero', 'Color', 'Ferrete', 'Peso anterior', 'Peso (lb)', 'Nota']], body: filas, styles: Object.assign({}, ESTILO, { fontSize: 11, cellPadding: 2.4, lineColor: [120, 116, 105], lineWidth: 0.25 }), headStyles: CAB,
+      doc.autoTable({ startY: y, margin: { left: 12, right: 12, top: 14, bottom: 14 }, head: [['', 'Número', 'Color', 'Ferrete', 'Peso anterior', 'Peso (lb)', 'Nota']], body: filas, styles: Object.assign({}, ESTILO, { fontSize: 11, cellPadding: 2.4, lineColor: [120, 116, 105], lineWidth: 0.25 }), headStyles: CAB,
         columnStyles: { 0: { cellWidth: 10, halign: 'right', textColor: GRIS }, 1: { cellWidth: 26, fontStyle: 'bold' }, 2: { cellWidth: 28 }, 3: { cellWidth: 24 }, 4: { cellWidth: 28, halign: 'right', textColor: GRIS }, 5: { cellWidth: 32 } } });
       bajar(doc, 'hoja-pesaje' + (x.corral ? '-' + U.norm(x.corral).replace(/\s+/g, '-') : ''));
     });
@@ -169,11 +170,11 @@
   /* Hoja de raciones del día en blanco */
   S.hojaRaciones = function () {
     return conLogos(function (lg) {
-      var c = App.C, doc = nuevoPdf(true), y = encabezado(doc, lg, 'Raciones del dia', ['Para anotar en el corral y despues pasar al programa'], 24), corrales = c.corrales(), filas = [];
+      var c = App.C, doc = nuevoPdf(true), y = encabezado(doc, lg, 'Raciones del día', ['Para anotar en el corral y después pasar al programa'], 24), corrales = c.corrales(), filas = [];
       y = renglon(doc, y, ['Fecha:', 'Dieta:', 'Anotado por:']);
       corrales.forEach(function (k) { filas.push([L(k.nombre), String(c.enCorral(k.id, U.hoy()).length), '', '', '', '', '', '', '']); });
-      for (var i = filas.length; i < Math.max(8, filas.length + 2); i++) filas.push(['', '', '', '', '', '', '', '', '']);
-      doc.autoTable({ startY: y, margin: { left: 12, right: 12, bottom: 14 }, head: [[{ content: '', colSpan: 3 }, { content: 'MAÑANA', colSpan: 3, styles: { halign: 'center' } }, { content: 'TARDE', colSpan: 3, styles: { halign: 'center', fillColor: [138, 96, 10] } }], ['Corral', 'Animales segun el programa', 'Animales contados', '% o libras', 'Comedero (limpio / poco / mucho)', 'Nota', '% o libras', 'Comedero (limpio / poco / mucho)', 'Nota']],
+      for (var meta = Math.max(8, filas.length + 2); filas.length < meta;) filas.push(['', '', '', '', '', '', '', '', '']);
+      doc.autoTable({ startY: y, margin: { left: 12, right: 12, bottom: 14 }, head: [[{ content: '', colSpan: 3 }, { content: 'MAÑANA', colSpan: 3, styles: { halign: 'center' } }, { content: 'TARDE', colSpan: 3, styles: { halign: 'center', fillColor: [138, 96, 10] } }], ['Corral', 'Animales según el programa', 'Animales contados', '% o libras', 'Comedero (limpio / poco / mucho)', 'Nota', '% o libras', 'Comedero (limpio / poco / mucho)', 'Nota']],
         body: filas, styles: Object.assign({}, ESTILO, { fontSize: 12, cellPadding: 4.2, lineColor: [120, 116, 105], lineWidth: 0.25, minCellHeight: 13 }), headStyles: Object.assign({}, CAB, { fontSize: 8.5 }), columnStyles: { 0: { cellWidth: 30, fontStyle: 'bold' }, 1: { cellWidth: 24, halign: 'right', textColor: GRIS }, 2: { cellWidth: 22 } } });
       bajar(doc, 'hoja-raciones');
     });

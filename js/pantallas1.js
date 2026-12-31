@@ -89,6 +89,7 @@
     }
     el.appendChild(h('div.caja.plana', h('div.form', h('div.campo.full', q), h('div.campo', sel('corral', 'Todos los corrales', c.corrales())), h('div.campo', sel('raza', 'Todas las razas', c.lista('razas'))),
       h('div.campo', sel('color', 'Todos los colores', c.lista('colores'))), h('div.campo', sel('estado', 'Todos los estados', Object.keys(c.ESTADOS).map(function (k) { return { id: k, nombre: c.ESTADOS[k] }; }))))));
+    el.appendChild(zona);
     q.addEventListener('input', function () { est.q = q.value; ver(); });
     function ver() {
       var busca = U.norm(est.q);

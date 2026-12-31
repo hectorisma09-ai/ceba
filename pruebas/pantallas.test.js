@@ -1,0 +1,192 @@
+/* Prueba de punta a punta, en tamaño de celular: se usa el programa como lo usaría cada perfil.
+   Correr:  node pruebas/pantallas.test.js   (las hojas y reportes que salen quedan en pruebas/salidas/) */
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const U = require('../js/util.js');
+const XLSX = require('../vendor/xlsx.full.min.js');
+const { montar } = require('./ayuda-pantalla');
+const SAL = path.join(__dirname, 'salidas'); fs.mkdirSync(SAL, { recursive: true });
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
+const hoy = U.hoy(), D0 = U.sumaDias(hoy, -30);
+const SECRETAS = ['ventas', 'entradasPrecio', 'preciosAnimal', 'compradores', 'personas'];
+
+let M, PAG;
+(async () => {
+  M = await montar(8393);
+  /* ---------- la entrada no dice qué perfiles hay ---------- */
+  const E0 = await M.abrir('');
+  let t = await E0.texto(); ok(!/due[ñn]o|boss|encargado|colaborador/i.test(t), 'la entrada no muestra perfiles');
+  ok(await E0.p.locator('#entrada img.logo').count() === 2, 'los dos logos en la entrada');
+  const img = await E0.p.$$eval('#entrada img.logo', l => l.map(i => ({ src: i.getAttribute('src'), w: i.clientWidth, h: i.clientHeight, nw: i.naturalWidth, nh: i.naturalHeight, x: i.getBoundingClientRect().x, fondo: getComputedStyle(document.getElementById('entrada')).backgroundColor })));
+  ok(img[0].src === 'IMG_3440.png' && img[1].src === 'IMG_3465.png' && img[0].x < img[1].x, 'hierro a la izquierda y toro a la derecha, archivos originales');
+  ok(img.every(i => i.nw > 0 && Math.abs(i.w / i.h - i.nw / i.nh) < 0.01), 'logos sin estirar');
+  ok(img[0].fondo === 'rgb(251, 248, 240)', 'el hierro va sobre crema, no sobre verde');
+  await E0.p.fill('#entrada input', 'no-es'); await E0.p.click('#entrada button'); await E0.p.waitForFunction(() => document.querySelector('#entrada .error').textContent.length > 0);
+  t = await E0.texto(); ok(/Clave incorrecta/.test(t) && !/due[ñn]o|boss|encargado|colaborador/i.test(t), 'clave mala: no revela nada');
+  await E0.ctx.close();
+
+  /* ---------- DUEÑO ---------- */
+  const A = await M.abrir('toro2026'), p = A.p; PAG = p;
+  ok((await p.locator('#cabecera img.logo').count()) === 2 && /CONTROL DE CEBA/i.test(await p.locator('#cabecera h1').innerText()), 'encabezado con los dos logos y el nombre');
+  ok(await p.evaluate(() => getComputedStyle(document.querySelector('#cabecera .marca')).backgroundColor) === 'rgb(251, 248, 240)', 'encabezado en crema');
+
+  // claves de los demás
+  await A.ir('mas'); await A.tab('Claves');
+  for (const [nom, perfil, clave] of [['Papá', 'Boss', 'boss2026'], ['Encargado Uno', 'Encargado', 'enc2026'], ['Peón Uno', 'Colaborador', 'col2026']]) {
+    await A.boton('+ Agregar persona'); await A.pon('Nombre', nom); await A.chip('Perfil', perfil); await A.pon('Clave', clave); await A.pie('Guardar'); await A.guardado();
+  }
+  ok((await A.db('personas')).length === 4 && (await A.db('personas')).every(x => x.clave === '' || x.clave === '••••'), 'las claves no llegan a la página');
+
+  // productos, paquete y dieta
+  await A.ir('sanitario'); await A.tab('Productos'); await A.boton('+ Nuevo producto');
+  await A.pon('Nombre', 'Vacuna X'); await A.pon('Dosis que trae', '50'); await A.pon('Precio del frasco', '100'); await A.pie('Guardar'); await A.guardado();
+  await A.tab('Paquetes'); await p.locator('.dieta', { hasText: 'Vacunación de entrada' }).locator('button', { hasText: 'Cambiar' }).click();
+  await A.enModal('+ Agregar producto'); await A.modal().locator('.fila-ed select').selectOption({ label: 'Vacuna X' }); await A.pie('Guardar'); await A.guardado();
+  ok(/B\/\. 2\.00 por animal/.test(await p.locator('.dieta', { hasText: 'Vacunación de entrada' }).innerText()), 'paquete: B/. 2.00 por animal');
+
+  await A.ir('dietas'); ok(/R3/.test(await A.texto()), 'la dieta R3 viene cargada'); await A.boton('+ Nueva dieta');
+  await A.pon('Nombre de la dieta', 'D1'); await A.pon('Libras por animal', '27.5');
+  await A.modal().locator('.fila-ed select').nth(0).selectOption({ label: 'Maíz Molido' }); await A.modal().locator('.fila-ed input').nth(0).fill('60');
+  await A.enModal('+ Agregar ingrediente'); await A.modal().locator('.fila-ed select').nth(1).selectOption({ label: 'Melaza' }); await A.modal().locator('.fila-ed input').nth(1).fill('30');
+  ok(/suman 90%/.test(await A.modal().innerText()), 'dieta: avisa cuánto suma'); await A.pie('Guardar');
+  ok(/Dieta incompleta/.test(await A.modal().innerText()), 'aviso de dieta incompleta'); await A.pie('Corregir');
+  await A.modal().locator('.fila-ed input').nth(1).fill('40'); await A.pie('Guardar'); await A.guardado();
+
+  // facturas de ingredientes
+  await A.ir('facturas');
+  for (const [ing, cant, precio] of [['Maíz Molido', '100', '14'], ['Melaza', '50', '10']]) {
+    await A.boton('+ Anotar factura o gasto'); await A.pon('Fecha', D0); await A.pon('Ingrediente', ing); await A.pon('Cantidad', cant); await A.pon('Precio', precio);
+    ok((await A.modal().locator('.campo', { hasText: 'Monto total' }).locator('input').inputValue()) === String(+cant * +precio), 'factura: saca el monto'); await A.pie('Guardar'); await A.guardado();
+  }
+  await A.ir('dietas'); ok(/B\/\. 0\.124 la libra/.test(await p.locator('.dieta', { hasText: 'D1' }).innerText()), 'dieta D1 a B/. 0.124 la libra');
+
+  // entrada de dos animales con precio por lote
+  await A.ir('entradas'); await A.boton('+ Anotar una entrada'); await A.pon('Fecha', D0); await A.pon('Origen', 'Subasta'); await A.pon('Corral al que entran', 'Lote 1');
+  await A.enModal('+ Agregar animal'); await A.pon('Número', '101'); await A.pon('Color', 'Blanco'); await A.pon('Raza', 'Brahman'); await A.pon('Ferrete', 'DID'); await A.chip('Sexo', 'Macho'); await A.pon('Peso de entrada', '650'); await A.pie('Agregar y seguir');
+  await A.pon('Número', '102'); await A.pon('Color', 'Rojo'); await A.pon('Peso de entrada', '600'); await A.pie('Agregar');
+  await A.chip('Forma de poner el precio', 'Total del lote'); await A.pon('Monto de todo el lote', '1300'); await A.pon('Gastos de la compra', '24');
+  ok(/B\/\. 662\.00/.test(await A.modal().innerText()), 'entrada: a cada animal le tocan B/. 662.00'); await A.pie('Guardar'); await A.guardado();
+  ok((await A.db('animales')).length === 2 && await p.evaluate(() => App.C.precioEntrada(Api.DB.animales[0].id)) === 662, 'dos animales a 662');
+  // repetido
+  await A.boton('+ Anotar una entrada'); await A.pon('Corral al que entran', 'Lote 1'); await A.enModal('+ Agregar animal'); await A.pon('Número', '101'); await A.pon('Color', 'Blanco'); await A.pon('Ferrete', 'DID'); await A.pie('Agregar'); await A.pie('Guardar');
+  ok(/Animal repetido/.test(await A.modal().innerText()), 'aviso de animal repetido'); await A.pie('Corregir'); await A.pie('Cancelar');
+
+  // ración
+  await A.ir('racion'); await A.boton('+ Anotar ración'); await A.pon('Fecha', D0); await A.chip('Turno', 'Mañana'); await A.pon('Dieta', 'D1'); await A.chip('Corrales', 'Lote 1'); await A.pon('Porcentaje de la ración completa', '50');
+  t = await A.modal().innerText(); ok(/Ración completa\s*55 lb/.test(t) && /Se dan\s*27\.5 lb/.test(t) && /Costo\s*B\/\. 3\.41/.test(t), 'ración: 55 lb completa, 27.5 lb, B/. 3.41');
+  await A.pie('Guardar'); await A.guardado();
+  await A.boton('+ Anotar ración'); await A.pon('Fecha', D0); await A.chip('Turno', 'Mañana'); await A.pon('Dieta', 'D1'); await A.chip('Corrales', 'Lote 1'); await A.chip('Cómo la quiere anotar', 'Por libras'); await A.pon('Libras de mezcla', '13.75'); await A.pie('Guardar');
+  ok(/Ración repetida/.test(await A.modal().innerText()), 'aviso de ración repetida'); await A.pie('Guardar así'); await A.guardado();
+  ok((await A.db('raciones')).length === 2 && (await A.db('raciones'))[1].valor === 13.75, 'la ración guarda libras con decimales');
+
+  // pesaje en la manga
+  await A.ir('pesajes'); await A.boton('Pesar en la manga'); await A.pon('Corral que se está pesando', 'Lote 1');
+  const num = A.modal().locator('input[placeholder="Número"]'), peso = A.modal().locator('input[placeholder="Peso lb"]');
+  await num.fill('101'); ok(/#101/.test(await A.modal().locator('.manga-animal').innerText()), 'manga: reconoce el animal'); await peso.fill('740'); await A.enModal('Guardar peso');
+  await p.waitForSelector('.manga-lista .est.ok');
+  await num.fill('102'); await peso.fill('900'); await A.enModal('Guardar peso'); ok(/Peso raro/.test(await A.modal().innerText()), 'aviso de peso raro'); await A.pie('Guardar así');
+  await num.fill('999'); await peso.fill('500'); await A.enModal('Guardar peso'); ok(/no está en el programa/.test(await A.modal().innerText()), 'manga: número que no está, pregunta'); await A.enModal('por revisar');
+  await p.waitForFunction(() => document.querySelectorAll('.manga-lista .est.ok').length === 3); await A.pie('Terminar');
+  ok((await A.db('pesajes')).length === 3 && (await A.db('pesajes'))[2].revisar === true && (await A.db('pesajes'))[2].animal === '', 'tres pesos: uno por revisar, sin mezclar animales');
+  await A.ir('inicio'); t = await A.texto(); ok(/Pesaje por revisar: número 999/.test(t), 'inicio avisa el pesaje por revisar'); ok(/6\.50/.test(t), 'inicio: libras por día del corral');
+
+  // movimientos
+  await A.ir('movimientos'); await A.boton('Cambio de corral'); await A.pon('Corral de donde salen', 'Lote 1'); await A.pon('Corral a donde van', 'Lote 2'); await A.modal().locator('.marca-an', { hasText: '#102' }).click(); await A.pie('Guardar'); await A.guardado();
+  await A.boton('Conteo de corral'); await A.pon('Corral', 'Lote 1'); await A.pon('Animales contados', '2'); ok(/Sobra 1/.test(await A.modal().innerText()), 'conteo: sobra 1'); await A.pie('Guardar'); await A.guardado();
+  await A.ir('sanitario'); await A.boton('Aplicar un paquete'); await A.pon('Paquete', 'Vacunación de entrada'); await A.pon('Corral', 'Lote 1');
+  ok(/× 1 animales = \s*B\/\. 2\.00/.test(await A.modal().innerText()), 'paquete aplicado: 1 animal, B/. 2.00'); await A.pie('Guardar'); await A.guardado();
+  await A.boton('Tratamiento suelto'); await A.pon('Animal', '#101 · Blanco · Brahman · DID'); await A.pon('Producto', 'Vacuna X'); await A.pon('Motivo', 'Cojera'); await A.pie('Guardar'); await A.guardado();
+  await A.ir('facturas'); await A.boton('+ Anotar factura o gasto'); await A.chip('Qué es', 'Gasto general'); await A.pon('Tipo de gasto', 'Diésel'); await A.pon('Monto total', '62'); await A.pie('Guardar'); await A.guardado();
+  await A.ir('movimientos'); await A.boton('Muerte'); await A.pon('Animal', '#102 · Rojo · Brahman · DID'); await A.pie('Guardar'); await A.guardado();
+  await A.tab('Muertes'); ok(/B\/\. 662\.00/.test(await A.texto()), 'muerte: pérdida de B/. 662.00 para el dueño');
+  await A.ir('inventario'); await A.boton('Anotar conteo real'); await A.pon('Ingrediente', 'Melaza'); await A.pon('Libras que hay', '4900'); ok(/Faltan/.test(await A.modal().innerText()), 'conteo real: dice lo que falta'); await A.pie('Guardar'); await A.guardado();
+
+  // salida y venta
+  await A.ir('salidas'); await A.boton('+ Anotar salida'); await A.modal().locator('.marca-an', { hasText: '#101' }).click(); await A.modal().locator('input[placeholder="Peso lb"]').fill('740'); await A.pie('Guardar'); await A.guardado();
+  await p.waitForSelector('.modal h2:has-text("Datos de la venta")');
+  await A.modal().locator('.campo', { hasText: 'Comprador' }).locator('select').selectOption('__nuevo__'); await A.pon('Nombre del comprador', 'Matadero A'); await A.pon('Precio normal', '2.6'); await A.pie('Guardar'); await A.guardado();
+  await A.pon('Peso en matadero', '720'); await A.pon('Total de libras en canal', '400'); await A.pon('Precio por libra en canal', '2.6'); await A.pon('Guías', '5'); await A.pon('Transporte', '20');
+  t = await A.modal().innerText(); ok(/Venta\s*B\/\. 1,040\.00/.test(t) && /Rendimiento\s*54\.1%/.test(t), 'venta: B/. 1,040.00 y rendimiento 54.1%'); await A.pie('Guardar'); await A.guardado();
+  const emb = await p.evaluate(() => { const e = App.C.embarques()[0]; return { g: e.ganancia, gastado: e.gastado, c: e.completa }; });
+  ok(emb.c && Math.abs(emb.g - (1040 - 25 - emb.gastado)) < 1e-9, 'ganancia = venta − guías y transporte − lo gastado');
+  // cada balboa una sola vez: lo gastado en el vendido + nada perdido = todo lo cargado
+  const cuadra = await p.evaluate(() => { const c = App.C, ids = Api.DB.animales.map(a => a.id); const total = ids.reduce((s, id) => s + c.gastado(id).total, 0) + c.cargos().sin.reduce((s, x) => s + x.m, 0); const fact = Api.DB.facturas.filter(f => f.clase === 'general' || f.clase === 'tratamiento').reduce((s, f) => s + f.monto, 0); const com = c.racionesCalc().reduce((s, o) => s + o.x.costo, 0); const paq = Api.DB.aplicaciones.reduce((s, a) => s + c.aplicacion(a).total, 0); return [total, fact + com + paq]; });
+  ok(Math.abs(cuadra[0] - cuadra[1]) < 1e-9, 'cada balboa se cuenta una sola vez, y lo que no se pudo repartir queda en los avisos (' + cuadra.join(' = ') + ')');
+  await A.pie('Cerrar'); await A.ir('inicio'); ok(/Último embarque/i.test(await A.texto()) && /Ganancia total/i.test(await A.texto()), 'inicio del dueño: último embarque');
+
+  // reportes: todos se arman, y salen en PDF y Excel
+  await A.ir('reportes'); const reps = await p.$$eval('.campo select', s => Array.from(s[0].options).map(o => o.value)); ok(reps.length === 9, 'el dueño tiene los 9 reportes');
+  async function baja(accion, nombre) { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), accion()]); const f = path.join(SAL, nombre || d.suggestedFilename()); await d.saveAs(f); return f; }
+  for (const r of reps) { await p.locator('.campo select').first().selectOption(r); await p.waitForTimeout(250); ok(!/No se pudo armar/.test(await A.texto()), 'reporte ' + r + ' se arma'); ok(await A.desborde() <= 0, 'reporte ' + r + ' no se sale de la pantalla');
+    const f = await baja(() => A.boton('Sacar en PDF'), 'reporte-' + r + '.pdf'); ok(fs.statSync(f).size > 20000 && fs.readFileSync(f).slice(0, 5).toString() === '%PDF-', 'PDF de ' + r);
+    const x = await baja(() => A.boton('Sacar en Excel'), 'reporte-' + r + '.xlsx'); ok(XLSX.read(fs.readFileSync(x)).SheetNames.length >= 1, 'Excel de ' + r); }
+  // hojas para imprimir
+  await A.ir('dietas'); await p.locator('.dieta', { hasText: 'R3' }).locator('button', { hasText: 'Ración escalera' }).click(); await A.pon('Animales', '40').catch(async () => { await p.locator('.campo', { hasText: 'Animales' }).locator('input').fill('40'); });
+  await p.waitForSelector('.mz'); ok(await p.locator('.mz').count() === 9, 'escalera de 25 a 65 de 5 en 5: nueve mezclas'); ok(/1,100 lb/.test(await p.locator('.hoja-cab').innerText()), 'escalera: 40 animales × 27.5 = 1,100 lb');
+  ok(/231\.0/.test(await p.locator('.mz').nth(5).innerText()), 'escalera 50%: 231.0 lb de maíz'); ok(await A.desborde() <= 0, 'la escalera no se sale de la pantalla');
+  await baja(() => A.boton('Imprimir escalera'), 'hoja-escalera.pdf');
+  await A.boton('Hoja de mezcla'); ok(/Báscula acumulada/i.test(await A.modal().innerText()), 'hoja de mezcla con báscula acumulada'); await baja(() => A.pie('Imprimir (PDF)'), 'hoja-mezcla.pdf'); await A.pie('Cerrar');
+  await A.ir('pesajes'); await A.boton('Hoja en blanco'); await A.pon('Corral', 'Lote 1'); await baja(() => A.pie('Imprimir (PDF)'), 'hoja-pesaje.pdf');
+  await A.ir('racion'); await baja(() => A.boton('Hoja en blanco para anotar'), 'hoja-raciones.pdf');
+
+  // subir desde Excel
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Fecha', 'Número', 'Peso', 'Tipo', 'Corral'], [U.fFecha(U.sumaDias(hoy, -10)), '101', 700, 'intermedio', ''], [U.fFecha(U.sumaDias(hoy, -10)), '555', 610, '', ''], ['fecha mala', '101', 700, '', '']]), 'Datos');
+  const xl = path.join(SAL, 'subir-pesajes.xlsx'); fs.writeFileSync(xl, XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+  await A.ir('excel'); await A.tab('Pesajes'); await p.setInputFiles('input[type=file]', xl); await p.waitForSelector('#vista table');
+  t = await A.texto(); ok(/No cuadra/i.test(t) && /por revisar/i.test(t) && /La fecha no se entiende/.test(t), 'Excel: marca lo que no cuadra antes de subir');
+  const antes = (await A.db('pesajes')).length; await A.boton('Subir los 2 renglones'); await A.pie('Subir'); await A.guardado(); await A.pie('Entendido');
+  const ps = await A.db('pesajes'); ok(ps.length === antes + 2 && ps[antes].numero === '101' && ps[antes + 1].numero === '555', 'Excel: sube lo bueno y respeta el orden');
+
+  // historial y devolver
+  await A.ir('mas'); await A.tab('Historial'); await p.waitForSelector('#vista .caja.plana');
+  t = await A.texto(); ok(/Subida de Excel/i.test(t) && /Guardado con aviso/.test(t) && /Héctor \(Dueño\)/.test(t), 'historial: quién, qué, avisos y subidas');
+  await A.boton('Devolver toda la subida'); await A.pie('Devolver'); await p.waitForFunction(n => (window.Api.DB.pesajes || []).length === n, antes, { timeout: 10000 });
+  ok((await A.db('pesajes')).length === antes, 'devolver la subida completa');
+  await p.evaluate(() => document.querySelectorAll('.toast').forEach(x => x.remove()));
+  // ajustes: nombre del programa
+  await A.tab('Ajustes'); await p.locator('.campo', { hasText: 'Nombre del programa' }).locator('input').fill('Ceba I9'); await Promise.all([p.waitForNavigation(), A.boton('Guardar ajustes')]);
+  await p.waitForSelector('#cabecera h1'); ok(/CEBA I9/i.test(await p.locator('#cabecera h1').innerText()), 'el dueño cambia el nombre del programa');
+  await A.ir('mas'); await A.tab('Copias'); await p.waitForSelector('#vista .aviso'); await A.boton('Hacer una copia ahora'); await p.waitForSelector('#vista table'); ok(/está activa/.test(await A.texto()), 'copias: diaria activa y copia a mano');
+  // nada se sale de la pantalla (celular chico)
+  await p.setViewportSize({ width: 320, height: 640 });
+  for (const id of await p.$$eval('#menu button', b => b.map(x => x.getAttribute('data-s')))) { await A.ir(id); await p.waitForTimeout(120); ok(await A.desborde() <= 0, 'dueño, 320 px: ' + id + ' no se sale'); }
+  await p.setViewportSize({ width: 390, height: 800 });
+
+  /* ---------- ENCARGADO y COLABORADOR: nada de plata del ganado en su aparato ---------- */
+  for (const [clave, nombre, menuNo] of [['enc2026', 'Encargado', ['mas']], ['col2026', 'Colaborador', ['mas', 'listas', 'excel']]]) {
+    const cuerpos = []; const B = await M.abrir(''); B.p.on('response', async r => { if (r.url().includes('/api')) cuerpos.push(await r.text().catch(() => '')); });
+    await B.p.fill('#entrada input', clave); await B.p.click('#entrada button'); await B.p.waitForSelector('#menu button');
+    const db = await B.p.evaluate(() => Object.keys(window.Api.DB)); ok(SECRETAS.every(s => db.indexOf(s) < 0), nombre + ': no recibe ventas, precios ni compradores');
+    const crudo = cuerpos.join(''); ok(SECRETAS.every(s => crudo.indexOf('"' + s + '"') < 0) && !/Matadero A|1300|gastadoInicial":[1-9]/.test(crudo), nombre + ': por la red tampoco le llega');
+    const menu = await B.p.$$eval('#menu button', b => b.map(x => x.getAttribute('data-s'))); ok(menuNo.every(m => menu.indexOf(m) < 0), nombre + ': su menú no tiene ' + menuNo.join(', '));
+    for (const id of menu) { await B.ir(id); await B.p.waitForTimeout(120); const tx = await B.texto(); ok(!/ganancia|precio de entrada|sin precio de entrada|comprador|662\.00|1,040/i.test(tx), nombre + ': en ' + id + ' no hay plata del ganado'); ok(await B.desborde() <= 0, nombre + ': ' + id + ' no se sale'); }
+    await B.ir('reportes'); const rr = await B.p.$$eval('.campo select', s => Array.from(s[0].options).map(o => o.value)); ok(rr.length === 6 && rr.indexOf('embarque') < 0 && rr.indexOf('resultado') < 0 && rr.indexOf('compradores') < 0, nombre + ': solo los 6 reportes sin plata del ganado');
+    await B.p.locator('.campo select').first().selectOption('muertes'); await B.p.waitForTimeout(150); ok(!/Pérdida/i.test(await B.texto()), nombre + ': el reporte de muertes no trae la pérdida');
+    await B.ir('animales'); await B.p.locator('.campo select').last().selectOption(''); await B.p.locator('.tarjeta').first().click(); ok(/Total gastado/.test(await B.modal().innerText()) && !/Precio de entrada/.test(await B.modal().innerText()), nombre + ': la ficha no muestra el precio de entrada'); await B.pie('Cerrar');
+    ok(await B.p.locator('.modal-pie button', { hasText: 'Borrar' }).count() === 0, nombre + ': no ve botón de borrar');
+    if (nombre === 'Colaborador') {
+      // si falla el guardado: lo dice, no se pierde lo escrito, y se puede reintentar
+      await B.ir('racion'); await B.boton('+ Anotar ración'); await B.pon('Dieta', 'D1'); await B.chip('Corrales', 'Lote 1'); await B.pon('Porcentaje de la ración completa', '45'); await B.modal().locator('.campo:has(label:text-is("Nota")) input').fill('prueba sin señal');
+      M.s.estado.caido = true; await B.pie('Guardar'); await B.p.waitForSelector('.falla');
+      t = await B.texto(); ok(/NO SE GUARDÓ/.test(t) && !/Guardado ✓/.test(t), 'si falla, lo dice claro y no dice "guardado"');
+      ok(await B.modal().locator('.campo:has(label:text-is("Nota")) input').inputValue() === 'prueba sin señal', 'lo escrito sigue ahí');
+      const antesR = M.s.gas.celdas('raciones').length; M.s.estado.caido = false; await B.p.locator('.falla button', { hasText: 'Volver a intentar' }).click(); await B.guardado();
+      ok(M.s.gas.celdas('raciones').length === antesR + 1, 'al reintentar se guarda una sola vez');
+      // la pantalla del dueño se actualiza sola
+      await A.ir('racion'); const ini = Date.now(); await p.waitForFunction(() => /prueba sin señal|45%/.test(document.querySelector('#vista').innerText), null, { timeout: 32000 });
+      ok(Date.now() - ini < 31000, 'la pantalla del dueño se actualiza sola (' + Math.round((Date.now() - ini) / 1000) + ' s)');
+    }
+    await B.ctx.close();
+  }
+
+  /* ---------- BOSS: ve todo, menos historial y claves, y no escribe ---------- */
+  const Bo = await M.abrir('boss2026'); const mb = await Bo.p.$$eval('#menu button', b => b.map(x => x.getAttribute('data-s')));
+  ok(mb.indexOf('mas') < 0 && mb.indexOf('excel') < 0, 'boss: sin historial, claves ni subir Excel'); ok((await Bo.db('personas')).length === 0, 'boss: no recibe las claves');
+  await Bo.ir('salidas'); ok(/Matadero A/.test(await Bo.texto()) && /B\/\. 1,040\.00/.test(await Bo.texto()), 'boss: ve ventas y ganancia');
+  for (const id of mb) { await Bo.ir(id); await Bo.p.waitForTimeout(100); ok(await Bo.p.locator('#vista button', { hasText: /^\+|Anotar|Pesar en la manga|Aplicar|Cambio de corral|Muerte$/ }).count() === 0, 'boss: en ' + id + ' no hay botones para anotar'); }
+  const rb = await Bo.p.evaluate(() => Api.guardar([{ t: 'listas', o: { id: 'x1', lista: 'razas', nombre: 'Trampa', activo: true } }]).then(() => 'guardó', e => e.aviso)); ok(/solo puede mirar/.test(rb), 'boss: la hoja no le deja escribir');
+  await Bo.ctx.close();
+
+  ok(M.errores.length === 0, 'sin errores en el navegador:\n' + M.errores.join('\n'));
+  await M.cerrar();
+  console.log('Pantallas: ' + n + ' revisiones pasaron.');
+})().catch(async e => { if (PAG) console.error('EN PANTALLA: ' + (await PAG.locator('body').innerText().catch(() => '')).slice(0, 1500)); if (M && M.errores.length) console.error(M.errores.join('\n')); console.error('FALLÓ: ' + (e && e.message ? e.message.split('\n').slice(0, 12).join('\n') : e)); process.exit(1); });

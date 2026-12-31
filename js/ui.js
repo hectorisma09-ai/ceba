@@ -144,12 +144,13 @@
       c.get = function () { return inp.value.trim(); }; c.set = function (v) { inp.value = v || ''; };
     } else {
       var num = s.tipo === 'num' || s.tipo === 'entero' || s.tipo === 'dinero';
-      inp = h('input', { type: s.tipo === 'fecha' ? 'date' : (s.tipo === 'clave' ? 'password' : 'text'), placeholder: s.ej || '', oninput: cambio, onchange: cambio,
+      var visto = null, siCambio = function () { if (inp.value === visto) return; visto = inp.value; cambio(); };   /* una sola vez por cada cambio */
+      inp = h('input', { type: s.tipo === 'fecha' ? 'date' : (s.tipo === 'clave' ? 'password' : 'text'), placeholder: s.ej || '', oninput: siCambio, onchange: siCambio,
         inputmode: s.tipo === 'entero' ? 'numeric' : (num ? 'decimal' : null), autocomplete: s.tipo === 'clave' ? 'new-password' : 'off', autocapitalize: s.mayus ? 'characters' : null, enterkeyhint: s.enter ? 'done' : null });
       if (s.grande) inp.classList.add('grande');
-      inp.value = (s.valor === null || s.valor === undefined) ? '' : s.valor;
+      inp.value = (s.valor === null || s.valor === undefined) ? '' : s.valor; visto = inp.value;
       c.get = function () { if (num) return U.num(inp.value); return inp.value.trim(); };
-      c.set = function (v) { inp.value = (v === null || v === undefined) ? '' : v; };
+      c.set = function (v) { inp.value = (v === null || v === undefined) ? '' : v; visto = inp.value; };
       if (s.alEnter) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); s.alEnter(c); } });
     }
     if (s.soloLeer) inp.disabled = true;

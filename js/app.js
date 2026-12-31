@@ -54,7 +54,7 @@
     senal(); App.pintar();
   }
   App.ir = function (id, datos) {
-    App.seccion = id; if (datos) Object.assign(App.est[id], datos);
+    App.seccion = id; App.est[id].fresco = true; if (datos) Object.assign(App.est[id], datos);
     Array.prototype.forEach.call($('menu').children, function (b) { var on = b.getAttribute('data-s') === id; b.setAttribute('aria-selected', on ? 'true' : 'false'); if (on && b.scrollIntoView) b.scrollIntoView({ inline: 'center', block: 'nearest' }); });
     App.pintar(); window.scrollTo(0, 0);
   };
