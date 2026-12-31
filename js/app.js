@@ -18,6 +18,7 @@
 
   /* ---------- Entrada: solo pide la clave ---------- */
   function pintarEntrada(mensaje) {
+    UI.cerrarTodo(); document.querySelectorAll('.falla-fondo,.velo').forEach(function (x) { x.remove(); });
     document.body.classList.remove('dentro');
     var error = h('p.error', mensaje || ''), clave = h('input.grande', { type: 'password', placeholder: 'Clave', autocomplete: 'current-password', 'aria-label': 'Clave' });
     var btn = UI.boton('Entrar', entrar, 'ancho');

@@ -29,7 +29,8 @@
   }
   window.h = h;
 
-  var UI = {}, abiertas = 0;
+  var UI = {}, abiertas = 0, cierres = [];
+  UI.cerrarTodo = function () { cierres.slice().forEach(function (c) { c(undefined, true); }); };
   UI.ocupado = function () { return abiertas > 0; };
   UI.alLiberar = function () {};
 
@@ -55,7 +56,7 @@
     function cerrar(v, forzar) {
       if (cerrada) return;
       if (!forzar && o.puedeCerrar && o.puedeCerrar(m) === false) return;
-      cerrada = true; fondo.remove(); abiertas--;
+      cerrada = true; fondo.remove(); abiertas--; cierres.splice(cierres.indexOf(cerrar), 1);
       if (!document.querySelector('.modal-fondo')) document.body.classList.remove('con-modal');
       if (o.alCerrar) o.alCerrar(v);
       if (abiertas === 0) UI.alLiberar();
@@ -67,7 +68,7 @@
       botones: function (lista) { pie.innerHTML = ''; (lista || []).forEach(function (b) { if (b) pie.appendChild(b instanceof Node ? b : UI.boton(b.texto, function (ev) { b.accion(m, ev.currentTarget); }, b.clase)); }); pie.style.display = lista && lista.length ? '' : 'none'; } };
     mete(cuerpo, typeof o.cuerpo === 'function' ? o.cuerpo(m) : o.cuerpo);
     m.botones(o.botones);
-    abiertas++; document.body.classList.add('con-modal'); document.body.appendChild(fondo);
+    abiertas++; cierres.push(cerrar); document.body.classList.add('con-modal'); document.body.appendChild(fondo);
     var primero = !o.sinFoco && cuerpo.querySelector('input:not([type=date]):not([type=checkbox]),textarea');
     if (primero && window.innerWidth > 700) primero.focus();
     return m;

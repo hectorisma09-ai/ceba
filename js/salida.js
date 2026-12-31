@@ -161,7 +161,7 @@
     return conLogos(function (lg) {
       var doc = nuevoPdf(false), y = encabezado(doc, lg, 'Hoja de pesaje', [x.corral ? 'Corral: ' + x.corral + ' - ' + x.filas.length + ' animales' : '']);
       y = renglon(doc, y, x.corral ? ['Fecha:', 'Tipo de pesaje:'] : ['Fecha:', 'Corral:', 'Tipo:']);
-      var filas = x.filas.length ? x.filas.map(function (f, i) { return [i + 1, L(f.numero), L(f.color), L(f.ferrete), f.anterior, '', '']; }) : Array.from({ length: 56 }, function (_, i) { return [i + 1, '', '', '', '', '', '']; });
+      var filas = x.filas.length ? x.filas.map(function (f, i) { return [i + 1, L(f.numero), L(f.color), L(f.ferrete), f.anterior, '', '']; }) : Array.from({ length: 22 }, function (_, i) { return [i + 1, '', '', '', '', '', '']; });
       doc.autoTable({ startY: y, margin: { left: 12, right: 12, top: 14, bottom: 14 }, head: [['', 'Número', 'Color', 'Ferrete', 'Peso anterior', 'Peso (lb)', 'Nota']], body: filas, styles: Object.assign({}, ESTILO, { fontSize: 11, cellPadding: 2.4, lineColor: [120, 116, 105], lineWidth: 0.25 }), headStyles: CAB,
         columnStyles: { 0: { cellWidth: 10, halign: 'right', textColor: GRIS }, 1: { cellWidth: 26, fontStyle: 'bold' }, 2: { cellWidth: 28 }, 3: { cellWidth: 24 }, 4: { cellWidth: 28, halign: 'right', textColor: GRIS }, 5: { cellWidth: 32 } } });
       bajar(doc, 'hoja-pesaje' + (x.corral ? '-' + U.norm(x.corral).replace(/\s+/g, '-') : ''));

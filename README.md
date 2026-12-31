@@ -1,1 +1,35 @@
-# ceba
+# Control de Ceba
+
+Programa para llevar el control de la ceba de ganado: animales, raciones, pesajes, sanidad, gastos, inventario, embarques y reportes.
+
+- **La página** es este repositorio (se abre por un enlace en el celular, la tableta o la computadora).
+- **Los datos** viven en una hoja de Google del dueño. Nada de servicios de pago.
+- **Las claves** se guardan solo en esa hoja de Google. No están escritas en la página.
+
+## Para instalarlo
+
+Los pasos están en [INSTALAR.md](INSTALAR.md).
+
+## Qué hay aquí
+
+| Carpeta o archivo | Para qué es |
+| --- | --- |
+| `index.html`, `css/`, `js/` | La página del programa |
+| `js/calc.js` | Todas las cuentas (sección 5 del documento) |
+| `servidor/Codigo.gs` | El código que se pega en la hoja de Google |
+| `config.js` | El enlace de la hoja de Google |
+| `IMG_3440.png`, `IMG_3465.png` | Los dos logos, tal cual |
+| `vendor/` | Piezas gratis que usa la página para los PDF, el Excel y los gráficos |
+| `pruebas/` | Revisiones automáticas |
+| `Programa de control de ceba.md` | El documento con todo lo que debe hacer el programa |
+| `gestion-ceba.html`, `racion-escalera.html` | Los dos programas anteriores |
+
+## Revisiones automáticas
+
+```
+node pruebas/cuentas.test.js     # las cuentas, contra los ejemplos de la sección 5
+node pruebas/servidor.test.js    # claves, perfiles, historial, devolver y copias
+node pruebas/pantallas.test.js   # el programa completo en tamaño de celular, con cada perfil
+```
+
+Las pruebas usan una hoja de mentira y una clave de mentira; no tocan la hoja de verdad.

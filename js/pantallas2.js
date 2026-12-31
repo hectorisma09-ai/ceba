@@ -49,7 +49,7 @@
         var reg = C().enCorral(k, fe).length, fila = filas[k] || (filas[k] = { n: reg, m: false, com: '' });
         if (!fila.m) fila.n = reg;
         var n = h('input', { type: 'text', inputmode: 'numeric', value: fila.n, 'aria-label': 'Animales en ' + C().nombre(k), oninput: function () { var v = U.num(n.value); fila.n = v === null ? 0 : v; fila.m = fila.n !== reg; calc(); } });
-        var com = h('select', { 'aria-label': 'Comedero de ' + C().nombre(k), onchange: function () { fila.com = com.value; } }, h('option', { value: '' }, 'Comedero: sin anotar'), Object.keys(C().COMEDERO).map(function (q) { return h('option', { value: q }, 'Comedero: ' + C().COMEDERO[q].toLowerCase()); }));
+        var com = h('select', { 'aria-label': 'Comedero de ' + C().nombre(k), onchange: function () { fila.com = com.value; } }, h('option', { value: '' }, 'Comedero…'), Object.keys(C().COMEDERO).map(function (q) { return h('option', { value: q }, C().COMEDERO[q]); }));
         com.value = fila.com || '';
         zonaCorr.appendChild(h('div.fila-ed', { style: { gridTemplateColumns: '1fr 86px 1.4fr' } }, h('div', h('b', C().nombre(k)), h('small.ayuda', 'El programa tiene ' + reg)), n, com));
       });

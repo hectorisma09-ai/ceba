@@ -53,12 +53,12 @@
     var rac = c.racionDeHoy(hoy).filter(function (x) { return x.n > 0 || x.m || x.t; });
     var si = function (v) { return v ? UI.pill('Anotada', 'verde') : UI.pill('Falta', 'rojo'); };
     el.appendChild(UI.caja('Ración de hoy', UI.tabla([{ t: 'Corral', v: function (x) { return c.nombre(x.corral); } }, { t: 'Mañana', v: function (x) { return si(x.m); } }, { t: 'Tarde', v: function (x) { return si(x.t); } },
-      { t: 'Costo por animal', n: 1, v: function (x) { return x.costo ? U.B(x.costoAnimal) : '—'; } }], rac, { vacio: 'No hay animales anotados en los corrales.' }),
-      yo.anota ? UI.boton('Anotar ración', function () { App.ir('racion', { abrir: true }); }, 'ancho') : null));
+      { t: 'Por animal', n: 1, v: function (x) { return x.costo ? U.B(x.costoAnimal) : '—'; } }], rac, { vacio: 'No hay animales anotados en los corrales.' }),
+      UI.nota('“Por animal” es lo que cuesta la comida de hoy para cada animal.', 'chico'), yo.anota ? UI.boton('Anotar ración', function () { App.ir('racion', { abrir: true }); }, 'ancho') : null));
     /* 3. Libras ganadas por día */
     var gan = corrales.map(function (k) { return { k: k, g: c.gdpCorral(k.id, hoy) }; }).filter(function (x) { return x.g; });
-    el.appendChild(UI.caja('Libras ganadas por día', UI.tabla([{ t: 'Corral', v: function (x) { return x.k.nombre; } }, { t: 'Libras por día', n: 1, v: function (x) { return h('b', U.fijo(x.g.gdp, 2)); } },
-      { t: 'Animales pesados', n: 1, v: function (x) { return x.g.n + (x.g.porPromedio ? ' (promedio)' : ''); } }], gan, { vacio: 'Se necesitan dos pesajes para sacar las libras ganadas por día.' }),
+    el.appendChild(UI.caja('Libras ganadas por día', UI.tabla([{ t: 'Corral', v: function (x) { return x.k.nombre; } }, { t: 'Lb por día', n: 1, v: function (x) { return h('b', U.fijo(x.g.gdp, 2)); } },
+      { t: 'Pesados', n: 1, v: function (x) { return x.g.n + (x.g.porPromedio ? ' (promedio)' : ''); } }], gan, { vacio: 'Se necesitan dos pesajes para sacar las libras ganadas por día.' }),
       UI.nota('Promedio desde el último pesaje.', 'chico')));
     /* 4. Costo por libra ganada */
     var cl = c.costoLbGanada(ceba);
@@ -72,9 +72,12 @@
     }
     /* 6. Avisos */
     var av = c.pendientes(yo.perfil);
-    el.appendChild(UI.caja('Avisos', av.length ? h('ul.lista-avisos', av.map(function (a) {
+    var peso = { inventario: 0, precio: 1, revisar: 2 }, est = App.est.inicio; av.sort(function (a, b) { return peso[a.clase] - peso[b.clase]; });
+    var cuantos = est.todos ? av.length : 8;
+    el.appendChild(UI.caja('Avisos' + (av.length ? ' (' + av.length + ')' : ''), av.length ? h('ul.lista-avisos', av.slice(0, cuantos).map(function (a) {
       return h('li', UI.pill(a.clase === 'inventario' ? 'Se acaba' : (a.clase === 'precio' ? 'Precio' : 'Por revisar'), a.clase === 'inventario' ? 'rojo' : 'oro'), h('span', { style: { flex: '1' } }, a.texto), h('button.lnk', { type: 'button', onclick: function () { App.ir(a.ir); } }, 'Ver'));
-    })) : h('div.aviso.verde', 'Todo en orden. No hay nada por revisar.')));
+    })) : h('div.aviso.verde', 'Todo en orden. No hay nada por revisar.'),
+      av.length > 8 ? UI.boton(est.todos ? 'Ver menos' : 'Ver los ' + av.length + ' avisos', function () { est.todos = !est.todos; App.pintar(); }, 'sec ancho') : null));
   } });
 
   /* ================= ANIMALES (4.3) ================= */
