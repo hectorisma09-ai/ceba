@@ -198,6 +198,17 @@ let M, PAG;
   await p.locator('#vista .orden button').click(); await p.waitForTimeout(150); ok(/Orden: más antiguo primero/.test(await A.texto()), 'el orden se puede devolver');
   await A.ir('listas'); const nomIng = await p.$$eval('#vista .caja', cs => { const c = cs.find(x => /Ingredientes/.test(x.querySelector('h3').textContent)); return [...c.querySelectorAll('tbody tr td:first-child')].map(x => x.textContent.trim()); });
   ok(nomIng.length > 3 && nomIng.every((x, i) => !i || nomIng[i - 1].localeCompare(x, 'es', { sensitivity: 'base', numeric: true }) <= 0), 'listas: los ingredientes van por abecedario');
+  // abre de una vez con la copia del aparato y trae lo nuevo por detrás
+  M.s.estado.lento = 3000; const t0 = Date.now(); await p.reload(); await p.waitForSelector('body.dentro #vista h2'); const abrio = Date.now() - t0;
+  ok(abrio < 2500 && /Actualizando/.test(await p.locator('#senal').innerText()) && (await A.db('animales')).length > 0, 'abre de una vez con la copia del aparato (' + abrio + ' ms) y arriba dice "Actualizando…"');
+  await p.waitForFunction(() => /Al día/.test(document.querySelector('#senal').textContent), null, { timeout: 10000 }); M.s.estado.lento = 0;
+  // dos cambios seguidos: se ven de una vez y llegan a la hoja en el mismo orden
+  M.s.estado.lento = 400; const lst0 = M.s.gas.celdas('listas').length;
+  await p.evaluate(() => { App.guardar([{ t: 'listas', o: { id: 'ordA', lista: 'razas', nombre: 'Orden A', activo: true } }]); App.guardar([{ t: 'listas', o: { id: 'ordA', lista: 'razas', nombre: 'Orden B', activo: true } }]); });
+  ok((await A.db('listas')).find(x => x.id === 'ordA').nombre === 'Orden B' && await p.evaluate(() => Api.pendientes()) === 2, 'dos cambios seguidos se ven de una vez');
+  await p.waitForFunction(() => Api.pendientes() === 0 && /Al día/.test(document.querySelector('#senal').textContent), null, { timeout: 10000 }); M.s.estado.lento = 0;
+  ok(M.s.gas.celdas('listas').length === lst0 + 1 && M.s.gas.celdas('listas')[lst0].indexOf('Orden B') >= 0 && (await A.db('listas')).find(x => x.id === 'ordA').nombre === 'Orden B', 'llegan a la hoja en orden y queda el último');
+  await p.evaluate(() => App.guardar([{ t: 'listas', borrar: true, id: 'ordA' }])); await p.waitForFunction(() => Api.pendientes() === 0); await p.waitForTimeout(300); await p.evaluate(() => document.querySelectorAll('.toast').forEach(x => x.remove()));
   // nada se sale de la pantalla (celular chico)
   await p.setViewportSize({ width: 320, height: 640 });
   for (const id of await p.$$eval('#menu button', b => b.map(x => x.getAttribute('data-s')))) { await A.ir(id); await p.waitForTimeout(120); ok(await A.desborde() <= 0, 'dueño, 320 px: ' + id + ' no se sale'); }
@@ -216,16 +227,61 @@ let M, PAG;
     await B.ir('animales'); await B.p.locator('.campo select').last().selectOption(''); await B.p.locator('.tarjeta').first().click(); ok(/Total gastado/.test(await B.modal().innerText()) && !/Precio de entrada/.test(await B.modal().innerText()), nombre + ': la ficha no muestra el precio de entrada'); await B.pie('Cerrar');
     ok(await B.p.locator('.modal-pie button', { hasText: 'Borrar' }).count() === 0, nombre + ': no ve botón de borrar');
     if (nombre === 'Colaborador') {
-      // si falla el guardado: lo dice, no se pierde lo escrito, y se puede reintentar
+      // si falla el guardado: lo dice, lo anotado queda apuntado en el aparato (aunque se cierre el programa) y se guarda una sola vez
+      const antesR = M.s.gas.celdas('raciones').length, senal = () => B.p.locator('#senal').innerText();
       await B.ir('racion'); await B.boton('+ Anotar ración'); await B.pon('Dieta', 'D1'); await B.chip('Corrales', 'Lote 1'); await B.pon('Porcentaje de la ración completa', '45'); await B.modal().locator('.campo:has(label:text-is("Nota")) input').fill('prueba sin señal');
       M.s.estado.caido = true; await B.pie('Guardar'); await B.p.waitForSelector('.falla');
       t = await B.texto(); ok(/NO SE GUARDÓ/.test(t) && !/Guardado ✓/.test(t), 'si falla, lo dice claro y no dice "guardado"');
-      ok(await B.modal().locator('.campo:has(label:text-is("Nota")) input').inputValue() === 'prueba sin señal', 'lo escrito sigue ahí');
-      const antesR = M.s.gas.celdas('raciones').length; M.s.estado.caido = false; await B.p.locator('.falla button', { hasText: 'Volver a intentar' }).click(); await B.guardado();
-      ok(M.s.gas.celdas('raciones').length === antesR + 1, 'al reintentar se guarda una sola vez');
+      ok(/quedó apuntado en este aparato/.test(t) && /1 cambio sin guardar/.test(await senal()), 'si falla, avisa que quedó apuntado y arriba dice que falta guardar');
+      await B.p.locator('.falla button', { hasText: 'Entendido' }).click();
+      ok((await B.db('raciones')).some(r => r.nota === 'prueba sin señal') && M.s.gas.celdas('raciones').length === antesR, 'lo anotado sigue a la vista aunque la hoja no lo tenga');
+      // se cierra y se vuelve a abrir el programa sin señal: abre con la copia del aparato y lo pendiente sigue ahí
+      B.p.once('dialog', d => d.accept()); await B.p.reload(); await B.p.waitForSelector('body.dentro #vista h2');
+      await B.p.waitForFunction(() => /sin guardar/.test(document.querySelector('#senal').textContent), null, { timeout: 10000 });
+      ok((await B.db('raciones')).some(r => r.nota === 'prueba sin señal') && (await B.db('animales')).length > 0, 'sin señal abre con la copia del aparato y no pierde lo pendiente');
+      await B.p.evaluate(() => document.querySelectorAll('.falla-fondo').forEach(x => x.remove()));
+      M.s.estado.caido = false; await B.p.locator('#senal').click(); await B.p.locator('.falla button', { hasText: 'Volver a intentar' }).click(); await B.guardado();
+      ok(M.s.gas.celdas('raciones').length === antesR + 1, 'al reintentar se guarda una sola vez'); await B.p.waitForFunction(() => /Al día/.test(document.querySelector('#senal').textContent));
+      ok(await B.p.evaluate(() => !localStorage.getItem('ceba_cola')), 'ya confirmado, no queda nada pendiente en el aparato');
+      // con señal: lo anotado se ve de una vez y la hoja lo confirma después
+      const antesF = M.s.gas.celdas('facturas').length; await B.ir('facturas'); M.s.estado.lento = 900; await B.boton('+ Anotar factura o gasto'); await B.chip('Qué es', 'Gasto general'); await B.pon('Tipo de gasto', 'Diésel'); await B.pon('Monto total', '60'); await B.modal().locator('.campo:has(label:text-is("Nota")) input').fill('prueba rápida'); await B.pie('Guardar');
+      await B.p.waitForFunction(() => !document.querySelector('.modal') && /Guardando/.test(document.querySelector('#senal').textContent), null, { timeout: 700 });
+      ok((await B.db('facturas')).some(r => r.nota === 'prueba rápida') && M.s.gas.celdas('facturas').length === antesF && !/Guardado ✓/.test(await B.texto()), 'lo anotado se ve de una vez, dice "Guardando…" y todavía no dice "guardado"');
+      await B.guardado(); M.s.estado.lento = 0; ok(M.s.gas.celdas('facturas').length === antesF + 1 && /Al día/.test(await senal()), 'cuando la hoja confirma, dice "guardado"');
+      // si la hoja no acepta el cambio: lo dice y deja quitarlo; la pantalla vuelve a como estaba
+      const razas = (await B.db('listas')).length; await B.p.evaluate(() => { App.guardar([{ t: 'listas', o: { id: 'noDebe1', lista: 'razas', nombre: 'No debe entrar', activo: true } }]); }); await B.p.waitForSelector('.falla');
+      t = await B.p.locator('.falla').innerText(); ok(/NO SE GUARDÓ/.test(t) && /no puede anotar/.test(t) && (await B.db('listas')).length === razas + 1, 'si la hoja no lo acepta, lo dice');
+      await B.p.locator('.falla button', { hasText: 'Quitar lo anotado' }).click(); await B.p.waitForFunction(() => /Al día/.test(document.querySelector('#senal').textContent));
+      ok((await B.db('listas')).length === razas && !(await B.db('listas')).some(x => x.id === 'noDebe1') && await B.p.evaluate(() => !localStorage.getItem('ceba_cola')), 'al quitarlo, la pantalla vuelve a como estaba');
+      await B.p.evaluate(() => document.querySelectorAll('.toast').forEach(x => x.remove()));
       // la pantalla del dueño se actualiza sola
       await A.ir('racion'); const ini = Date.now(); await p.waitForFunction(() => /prueba sin señal|45%/.test(document.querySelector('#vista').innerText), null, { timeout: 32000 });
       ok(Date.now() - ini < 31000, 'la pantalla del dueño se actualiza sola (' + Math.round((Date.now() - ini) / 1000) + ' s)');
+    }
+    if (nombre === 'Colaborador') {
+      // la copia del aparato: nada de plata del ganado
+      const llaves = () => B.p.evaluate(() => new Promise(ok => { const r = indexedDB.open('ceba', 1); r.onsuccess = () => { const q = r.result.transaction('copia').objectStore('copia').getAllKeys(); q.onsuccess = () => ok(q.result); }; }));
+      let ks = await llaves(); ok(ks.indexOf('meta') >= 0 && ks.indexOf('t:animales') >= 0 && SECRETAS.every(s => ks.indexOf('t:' + s) < 0), 'la copia del aparato no tiene ventas, precios ni compradores');
+      // se vence la sesión con algo sin guardar: queda apuntado y se guarda cuando esa persona vuelve a entrar
+      const antesF2 = M.s.gas.celdas('facturas').length; M.s.estado.caido = true;
+      await B.ir('facturas'); await B.boton('+ Anotar factura o gasto'); await B.chip('Qué es', 'Gasto general'); await B.pon('Tipo de gasto', 'Diésel'); await B.pon('Monto total', '61'); await B.pie('Guardar'); await B.p.waitForSelector('.falla'); await B.p.locator('.falla button', { hasText: 'Entendido' }).click();
+      M.s.estado.caido = false; M.s.gas.celdas('sesiones').splice(1); M.s.gas.ctx.olvidarSesiones_(); await B.p.locator('#senal').click(); await B.p.locator('.falla button', { hasText: 'Volver a intentar' }).click(); await B.p.waitForSelector('#entrada input');
+      t = await B.p.locator('#entrada').innerText(); ok(/quedó 1 cambio sin guardar de Peón Uno/.test(t) && !/Colaborador|Dueño|Encargado|Boss/.test(t), 'si se vence la sesión, la entrada avisa que quedó algo sin guardar (sin mostrar perfiles)');
+      ks = await llaves(); ok(ks.length === 0 && M.s.gas.celdas('facturas').length === antesF2, 'al vencerse la sesión se borra la copia del aparato');
+      await B.p.fill('#entrada input', 'col2026'); await B.p.click('#entrada .btn'); await B.p.waitForSelector('body.dentro #vista h2'); await B.guardado();
+      ok(M.s.gas.celdas('facturas').length === antesF2 + 1 && await B.p.evaluate(() => !localStorage.getItem('ceba_cola')), 'al volver a entrar, lo pendiente se guarda solo y una sola vez');
+      // aparato compartido: lo que dejó otra persona sin guardar no se toca ni se manda con otra clave
+      const ajena = JSON.stringify({ de: 'Otra Persona', items: [{ id: 'z1', ops: [{ t: 'facturas', o: { id: 'fAjena1', fecha: '2026-01-05', clase: 'general', monto: 5, tipoGasto: '', nota: 'ajena' } }], antes: [] }] });
+      await B.p.evaluate(x => localStorage.setItem('ceba_cola', x), ajena); const antesF3 = M.s.gas.celdas('facturas').length;
+      await B.ir('facturas'); await B.boton('+ Anotar factura o gasto'); await B.chip('Qué es', 'Gasto general'); await B.pon('Tipo de gasto', 'Diésel'); await B.pon('Monto total', '63'); await B.pie('Guardar'); await B.guardado();
+      ok(M.s.gas.celdas('facturas').length === antesF3 + 1 && !M.s.gas.celdas('facturas').some(f => f.indexOf('fAjena1') >= 0) && await B.p.evaluate(x => localStorage.getItem('ceba_cola') === x, ajena), 'lo pendiente de otra persona no se manda ni se borra');
+      await B.p.locator('#cabecera .estado .lnk', { hasText: 'Salir' }).click(); await B.pie('Salir'); await B.p.waitForSelector('#entrada input');
+      ok(/quedó 1 cambio sin guardar de Otra Persona/.test(await B.p.locator('#entrada').innerText()) && await B.p.evaluate(x => localStorage.getItem('ceba_cola') === x, ajena), 'al salir, lo pendiente de la otra persona sigue apuntado');
+      await B.p.evaluate(() => localStorage.removeItem('ceba_cola')); await B.p.fill('#entrada input', 'col2026'); await B.p.click('#entrada .btn'); await B.p.waitForSelector('body.dentro #vista h2');
+      // al salir se borra del aparato la copia y la sesión
+      await B.p.locator('#cabecera .estado .lnk', { hasText: 'Salir' }).click(); await B.pie('Salir'); await B.p.waitForSelector('#entrada input'); await B.p.waitForTimeout(200);
+      ks = await llaves(); ok(ks.length === 0 && await B.p.evaluate(() => !localStorage.getItem('ceba_token') && !localStorage.getItem('ceba_cola')), 'al salir no queda nada guardado en el aparato');
+      ok(!/sin guardar/.test(await B.p.locator('#entrada').innerText()), 'al salir sin pendientes, la entrada no avisa nada');
     }
     await B.ctx.close();
   }

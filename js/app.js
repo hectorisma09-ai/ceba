@@ -20,7 +20,7 @@
 
   /* ---------- Entrada: solo pide la clave ---------- */
   function pintarEntrada(mensaje) {
-    UI.cerrarTodo(); document.querySelectorAll('.falla-fondo,.velo').forEach(function (x) { x.remove(); });
+    UI.cerrarTodo(); document.querySelectorAll('.falla-fondo,.velo,.toast').forEach(function (x) { x.remove(); });
     document.body.classList.remove('dentro');
     var error = h('p.error', mensaje || ''), clave = h('input.grande', { type: 'password', placeholder: 'Clave', autocomplete: 'current-password', 'aria-label': 'Clave' });
     var btn = UI.boton('Entrar', entrar, 'ancho');
@@ -31,7 +31,9 @@
     }
     clave.addEventListener('keydown', function (e) { if (e.key === 'Enter') entrar(); });
     var caja = $('entrada'); caja.innerHTML = '';
-    caja.appendChild(h('div.entrada-caja', App.marca('grande'), h('div.entrada-form', clave, btn, error)));
+    var hu = Api.huerfanos();
+    caja.appendChild(h('div.entrada-caja', App.marca('grande'), h('div.entrada-form', clave, btn, error,
+      hu ? h('p.entrada-aviso', icono('info'), 'En este aparato ' + (hu.n === 1 ? 'quedó 1 cambio' : 'quedaron ' + hu.n + ' cambios') + ' sin guardar' + (hu.de ? ' de ' + hu.de : '') + '. Se ' + (hu.n === 1 ? 'guarda' : 'guardan') + ' cuando ' + (hu.de || 'esa persona') + ' entre con su clave.') : null)));
     $('app').style.display = 'none'; caja.style.display = '';
   }
 
@@ -103,14 +105,41 @@
   function senal() {
     var el = $('senal'); if (!el) return;
     var hora = Api.ultima ? (Api.ultima.getHours() < 10 ? '0' : '') + Api.ultima.getHours() + ':' + (Api.ultima.getMinutes() < 10 ? '0' : '') + Api.ultima.getMinutes() : '';
-    el.className = 'senal' + (Api.sinSenal ? ' mal' : '');
-    el.textContent = Api.sinSenal ? 'Sin señal: no se está actualizando' : 'Al día ' + hora;
+    var n = Api.pendientes(), par = Api.parada();
+    el.className = 'senal' + (Api.sinSenal || par ? ' mal' : (n || Api.actualizando ? ' obra' : '')) + (par ? ' toca' : '');
+    el.textContent = par ? (n === 1 ? '1 cambio sin guardar' : n + ' cambios sin guardar') + ' · toque aquí'
+      : (Api.sinSenal ? 'Sin señal: no se está actualizando' : (n ? 'Guardando…' : (Api.actualizando ? 'Actualizando…' : 'Al día ' + hora)));
+    el.onclick = par ? function () { avisarFallo(par.x, par.e); } : null;
   }
-  function salir() { UI.confirmar('¿Salir del programa en este aparato?', { si: 'Salir' }).then(function (si) { if (si) { Api.salir(); pintarEntrada(''); } }); }
+  function salir() {
+    var n = Api.pendientes();
+    UI.confirmar(n ? 'Hay ' + (n === 1 ? '1 cambio que todavía no se ha guardado' : n + ' cambios que todavía no se han guardado') + ' en la hoja. Si sale ahora, se ' + (n === 1 ? 'pierde' : 'pierden') + '.' : '¿Salir del programa en este aparato?', { si: n ? 'Salir y perderlos' : 'Salir' })
+      .then(function (si) { if (si) { Api.salir(); pintarEntrada(''); } });
+  }
 
   /* ---------- Guardar: nunca dice "guardado" si la hoja no lo confirmó ---------- */
+  /* Lo de todos los días se ve de una vez y se confirma con la hoja por detrás (arriba dice "Guardando…" y después "Guardado").
+     Lo delicado o lo grande (claves, ajustes, subidas de Excel) espera a la hoja con la pantalla detenida, como siempre. */
+  var ESPERAN = { personas: 1, ajustes: 1 };
+  var QUE = { raciones: 'una ración', pesajes: 'un pesaje', facturas: 'una factura o gasto', animales: 'un animal', entradas: 'una entrada', entradasPrecio: 'el precio de una entrada', preciosAnimal: 'el precio de un animal', cambios: 'un cambio de corral',
+    muertes: 'una muerte', conteos: 'un conteo', aplicaciones: 'un paquete aplicado', tratamientos: 'un tratamiento', inventario: 'un conteo de inventario', salidas: 'una salida', ventas: 'una venta', dietas: 'una dieta', listas: 'una lista',
+    ingredientes: 'un ingrediente', productos: 'un producto', paquetes: 'un paquete', compradores: 'un comprador' };
+  function avisarFallo(x, e) {
+    if (document.querySelector('.falla-fondo')) return;
+    var red = !!e.red, que = x.que || QUE[x.ops[0].t] || 'un cambio';
+    var caja = h('div.falla', h('b', icono('mal'), 'NO SE GUARDÓ'), h('p', e.aviso),
+      h('p.chico', red ? 'Lo que anotó (' + que + ') quedó apuntado en este aparato. Se vuelve a intentar solo cuando haya señal. No salga del programa hasta que arriba diga “Al día”.'
+        : 'La hoja no aceptó lo que anotó (' + que + '). Puede volver a intentar, o quitarlo y anotarlo otra vez.'),
+      h('div.acciones', red ? UI.boton('Entendido', function () { fondo.remove(); }, 'sec') : UI.boton('Quitar lo anotado', function () { fondo.remove(); Api.descartar(); UI.toast('Se quitó lo que no se pudo guardar.', 'mal'); }, 'sec rojo'),
+        UI.boton('Volver a intentar', function () { fondo.remove(); Api.reintentar(); }, 'maiz')));
+    var fondo = h('div.falla-fondo', caja); document.body.appendChild(fondo);
+  }
+  Api.alGuardado = function (x) { UI.toast(x.exito || 'Guardado ✓', 'ok'); };
+  Api.alFallo = function (x, e) { if (x.avisado && e.red) return; x.avisado = true; avisarFallo(x, e); };
   App.guardar = function (ops, o) {
     o = o || {};
+    var espera = o.espera || o.origen === 'excel' || ops.length > 60 || ops.some(function (op) { return ESPERAN[op.t]; });
+    if (!espera && Api.encolar(ops, { nota: o.nota, grupo: o.grupo, origen: o.origen, exito: o.exito, que: o.que })) return Promise.resolve(true);
     return new Promise(function (listo) {
       function intento() {
         var velo = h('div.velo', h('div.velo-caja', 'Guardando…')); document.body.appendChild(velo);
@@ -172,9 +201,18 @@
     Api.vigilar();
     if (!Api.hayToken()) { pintarEntrada(''); return; }
     $('entrada').innerHTML = ''; $('entrada').appendChild(h('div.entrada-caja', App.marca('grande'), h('p.cargando', 'Abriendo…')));
-    Api.sync().then(function () { if (Api.yo) pintarTodo(); else pintarEntrada(''); }, function (e) {
-      if (e.cod === 'sesion') return;
-      $('entrada').innerHTML = ''; $('entrada').appendChild(h('div.entrada-caja', App.marca('grande'), h('p.error', e.aviso), UI.boton('Volver a intentar', App.iniciar, 'ancho')));
+    /* Si el aparato tiene una copia, abre con ella de una vez y trae lo nuevo por detrás. */
+    Api.abrirCopia().then(function (hay) {
+      if (hay && Api.yo) {
+        Api.actualizando = true; pintarTodo();
+        var fin = function () { Api.actualizando = false; senal(); };
+        Api.sync().then(fin, fin);
+        return;
+      }
+      Api.sync().then(function () { if (Api.yo) pintarTodo(); else pintarEntrada(''); }, function (e) {
+        if (e.cod === 'sesion') return;
+        $('entrada').innerHTML = ''; $('entrada').appendChild(h('div.entrada-caja', App.marca('grande'), h('p.error', e.aviso), UI.boton('Volver a intentar', App.iniciar, 'ancho')));
+      });
     });
   };
   window.App = App;

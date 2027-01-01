@@ -10,7 +10,8 @@ Programa para llevar el control de la ceba de ganado: animales, raciones, pesaje
 
 - El programa se abre en https://hectorisma09-ai.github.io/ceba/
 - GitHub publica la página desde la rama `claude/programa-ceba`. Todo lo que se guarde en esa rama le llega solo al programa que está en uso, así que ahí solo se guarda lo que ya pasó las revisiones.
-- Si cambia `servidor/Codigo.gs`, la página no basta: hay que pegar el código nuevo en la hoja de Google y sacar una versión nueva de la implementación.
+- Si cambia `servidor/Codigo.gs`, la página no basta: hay que pegar el código nuevo en la hoja de Google y sacar una versión nueva de la implementación. Los pasos están al final de `INSTALAR.md`.
+- El programa guarda en cada aparato una copia de lo último que mandó la hoja (para abrir de una vez) y lo anotado que falte por confirmar. Al tocar **Salir** se borra.
 
 ## Para instalarlo
 

@@ -37,5 +37,16 @@ Se hace una sola vez. Son tres partes: la hoja de Google, el enlace y la página
 
 - **Otras personas:** dentro del programa, en **Ajustes → Claves**, o directo en la pestaña **personas** de la hoja.
 - **Copias:** se hacen solas todos los días a las 2 de la mañana, en una carpeta de su Google Drive. Se guardan las últimas 30.
-- **Si se cambia el código de la hoja:** se pega el nuevo, se corre **instalar** otra vez, y en **Implementar → Gestionar implementaciones** se edita la que hay y se escoge **Nueva versión**. El enlace no cambia.
+- **Si se cambia el código de la hoja:** vea los pasos al final de esta guía.
 - **No borre ni cambie los títulos de la primera fila** de las pestañas de la hoja.
+
+## Cuando cambie el código de la hoja
+
+Casi todos los arreglos llegan solos al programa. Solo cuando cambia el archivo `servidor/Codigo.gs` hay que pegarlo otra vez en la hoja. El enlace del programa no cambia.
+
+1. Abra el archivo `servidor/Codigo.gs` de GitHub en modo "Raw", seleccione todo y cópielo.
+2. En la hoja de Google: **Extensiones → Apps Script**. Borre todo lo que hay en `Código.gs`, pegue lo copiado y toque **Guardar**.
+3. Arriba a la derecha: **Implementar → Administrar implementaciones** (en algunas cuentas dice **Gestionar implementaciones**).
+4. Toque el **lápiz** (Editar). En **Versión** escoja **Nueva versión**. Toque **Implementar**.
+
+No hace falta correr `instalar` otra vez ni cambiar nada en la página.
