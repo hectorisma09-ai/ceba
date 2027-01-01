@@ -46,6 +46,15 @@
   U.suma = function (arr, f) { var t = 0; for (var i = 0; i < arr.length; i++) t += f ? (f(arr[i]) || 0) : (arr[i] || 0); return t; };
   U.prom = function (arr, f) { return arr.length ? U.suma(arr, f) / arr.length : null; };
   U.ordenNum = function (a, b) { return String(a).localeCompare(String(b), 'es', { numeric: true }); };
+  /* Orden alfabético de nombres: sin fijarse en tildes ni mayúsculas, y con los números en su orden ("Lote 2" va antes que "Lote 10"). */
+  var COMPARA = (typeof Intl !== 'undefined' && Intl.Collator) ? new Intl.Collator('es', { numeric: true, sensitivity: 'base' }) : null;
+  U.ordenNombre = function (a, b) { a = String(a == null ? '' : a).trim(); b = String(b == null ? '' : b).trim(); return COMPARA ? COMPARA.compare(a, b) : (U.norm(a) < U.norm(b) ? -1 : (U.norm(a) > U.norm(b) ? 1 : 0)); };
+  U.porNombre = function (lista, nombre) { nombre = nombre || function (x) { return x.nombre; }; return lista.slice().sort(function (a, b) { return U.ordenNombre(nombre(a), nombre(b)); }); };
+  /* Orden por fecha, de la más antigua a la más reciente. Lo del mismo día queda en el orden en que se anotó. */
+  U.porFecha = function (lista, fecha) {
+    fecha = fecha || function (x) { return x.fecha; };
+    return lista.map(function (x, i) { return { x: x, f: String(fecha(x) || ''), i: i }; }).sort(function (a, b) { return a.f < b.f ? -1 : (a.f > b.f ? 1 : a.i - b.i); }).map(function (o) { return o.x; });
+  };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = U; else raiz.U = U;
 })(typeof window !== 'undefined' ? window : globalThis);

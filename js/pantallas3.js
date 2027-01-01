@@ -11,14 +11,15 @@
     App.titulo(el, 'Sanitario', 'Vacunaciones por paquete y tratamientos sueltos.');
     if (yo.anota) el.appendChild(UI.acciones(UI.boton('Aplicar un paquete', function () { App.editarAplicacion(null); }), UI.boton('Tratamiento suelto', function () { App.editarTratamiento(null); }, 'sec')));
     el.appendChild(UI.pestanas([{ id: 'aplic', t: 'Paquetes aplicados' }, { id: 'trat', t: 'Tratamientos' }, { id: 'paq', t: 'Paquetes' }, { id: 'prod', t: 'Productos' }], est.tab, function (t) { est.tab = t; App.pintar(); }));
+    if ((est.tab === 'aplic' && DB('aplicaciones').length > 1) || (est.tab === 'trat' && DB('tratamientos').length > 1)) el.appendChild(App.botonOrden());
     if (est.tab === 'aplic') el.appendChild(UI.tabla([{ t: 'Fecha', v: function (a) { return U.fFecha(a.fecha); } }, { t: 'Paquete', v: function (a) { return c.nombre(a.paquete); } }, { t: 'Corral', v: function (a) { return c.nombre(a.corral) || 'Varios'; } }, { t: 'Animales', n: 1, v: function (a) { return (a.animales || []).length; } },
       { t: 'Por animal', n: 1, v: function (a) { var x = c.aplicacion(a); return [U.B(x.costoAnimal), x.faltan.length ? [h('br'), UI.pill('Falta precio', 'oro')] : null]; } }, { t: 'Total', n: 1, v: function (a) { return U.B(c.aplicacion(a).total); } }],
-      App.recientes(DB('aplicaciones')), { vacio: 'Todavía no se ha aplicado ningún paquete.', alTocar: yo.anota ? function (a) { App.editarAplicacion(a.id); } : null }));
+      App.porFecha(DB('aplicaciones')), { vacio: 'Todavía no se ha aplicado ningún paquete.', alTocar: yo.anota ? function (a) { App.editarAplicacion(a.id); } : null }));
     if (est.tab === 'trat') el.appendChild(UI.tabla([{ t: 'Fecha', v: function (t) { return U.fFecha(t.fecha); } }, { t: 'Animal', v: function (t) { return c.rotulo(t.animal); } }, { t: 'Producto', v: function (t) { return c.nombre(t.producto); } }, { t: 'Motivo', v: function (t) { return t.motivo; } },
-      { t: 'Retiro hasta', v: function (t) { var p = c.reg('productos', t.producto); return p && p.diasRetiro ? U.fFecha(U.sumaDias(t.fecha, p.diasRetiro)) : '—'; } }], App.recientes(DB('tratamientos')), { vacio: 'No hay tratamientos sueltos anotados.', alTocar: yo.anota ? function (t) { App.editarTratamiento(t.id); } : null }));
+      { t: 'Retiro hasta', v: function (t) { var p = c.reg('productos', t.producto); return p && p.diasRetiro ? U.fFecha(U.sumaDias(t.fecha, p.diasRetiro)) : '—'; } }], App.porFecha(DB('tratamientos')), { vacio: 'No hay tratamientos sueltos anotados.', alTocar: yo.anota ? function (t) { App.editarTratamiento(t.id); } : null }));
     if (est.tab === 'paq') {
       if (yo.d) el.appendChild(UI.acciones(UI.boton('+ Nuevo paquete', function () { App.editarPaquete(null); }, 'sec')));
-      el.appendChild(h('div.tarjetas', { style: { gap: '18px' } }, DB('paquetes').filter(function (p) { return p.activo !== false; }).map(function (p) {
+      el.appendChild(h('div.tarjetas', { style: { gap: '18px' } }, C().activos('paquetes').map(function (p) {
         var cp = c.costoPaquete(p.productos, U.hoy());
         return h('div.dieta', h('div.dieta-top', h('h3', p.nombre), h('div.dieta-precio', U.B(cp.costo) + ' por animal')),
           h('ul', (p.productos || []).map(function (x) { var pr = c.reg('productos', x.p), pd = c.precioDosis(x.p, U.hoy()); return h('li', h('span', c.nombre(x.p) + (U.n0(x.dosis) !== 1 ? ' × ' + U.corto(x.dosis, 2) : '')), h('span', pr && pr.cobro === 'factura' ? 'por factura' : (pd === null ? 'sin precio' : U.B(pd * (x.dosis === null || x.dosis === undefined ? 1 : x.dosis))))); }), !(p.productos || []).length ? h('li', h('i.gris', 'Todavía no tiene productos.')) : null),
@@ -123,12 +124,13 @@
     App.titulo(el, 'Facturas y gastos', 'Todo lo que se compra y se paga para la ceba.');
     if (yo.anota) el.appendChild(UI.acciones(UI.boton('+ Anotar factura o gasto', function () { App.editarFactura(null, est.clase ? { clase: est.clase } : null); }), yo.listas ? UI.boton('Subir desde Excel', function () { App.ir('excel', { cual: 'facturas' }); }, 'sec') : null));
     el.appendChild(UI.pestanas([{ id: '', t: 'Todas' }, { id: 'ingrediente', t: 'Ingredientes' }, { id: 'producto', t: 'Productos' }, { id: 'tratamiento', t: 'Tratamientos' }, { id: 'general', t: 'Generales' }], est.clase, function (t) { est.clase = t; App.pintar(); }));
-    var lista = App.recientes(DB('facturas').filter(function (f) { return !est.clase || f.clase === est.clase; }));
+    var lista = App.porFecha(DB('facturas').filter(function (f) { return !est.clase || f.clase === est.clase; }));
     el.appendChild(h('div.calc', h('span', lista.length + ' anotadas'), h('span', 'Suman ', h('b', U.B(U.suma(lista, function (f) { return f.monto; }))))));
+    if (lista.length > 1) el.appendChild(App.botonOrden());
     el.appendChild(UI.porPartes(lista, function (parte) {
       return UI.tabla([{ t: 'Fecha', v: function (f) { return U.fFecha(f.fecha); } }, { t: 'Proveedor', v: function (f) { return [c.nombre(f.proveedor), f.numero ? h('small.ayuda', 'Nº ' + f.numero) : null]; } }, { t: 'Qué es', v: function (f) { return App.queFactura(f); } }, { t: 'Monto', n: 1, v: function (f) { return h('b', U.B(f.monto)); } }],
         parte, { vacio: 'Todavía no hay facturas ni gastos anotados.', alTocar: yo.anota ? function (f) { App.editarFactura(f.id); } : null });
-    }, 50));
+    }, 50, App.antiguoPrimero()));
   } });
 
   App.editarFactura = function (id, base) {
@@ -204,7 +206,7 @@
 
   /* ================= INVENTARIO (4.11) ================= */
   App.registrar('inventario', { t: 'Inventario', orden: 10, pintar: function (el) {
-    var c = C(), yo = App.yo, inv = c.inventario(U.hoy());
+    var c = C(), yo = App.yo, inv = U.porNombre(c.inventario(U.hoy()), function (x) { return x.ing.nombre; });
     App.titulo(el, 'Inventario de ingredientes', 'Lo que entró por facturas, menos lo que salió en las raciones.');
     if (yo.anota) el.appendChild(UI.acciones(UI.boton('Anotar conteo real', function () { App.editarInventario(null, { tipo: 'conteo' }); }), yo.d ? UI.boton('Inventario inicial', function () { App.editarInventario(null, { tipo: 'inicial' }); }, 'sec') : null));
     inv.filter(function (x) { return x.aviso && x.ing.activo !== false; }).forEach(function (x) { el.appendChild(h('div.aviso.rojo', h('b', x.ing.nombre + ' para ' + U.corto(Math.floor(x.dias), 0) + (Math.floor(x.dias) === 1 ? ' día' : ' días')), '. Quedan ' + U.lb(x.existencia) + ' lb.')); });
@@ -219,7 +221,7 @@
     var m = UI.modal({ titulo: x.ing.nombre, ancha: true, cuerpo: [h('div.kpis', UI.kpi('Hay', U.fijo(x.existencia, 1) + ' lb', U.fijo(x.existencia / 100, 2) + ' quintales', 'oro'), UI.kpi('Comprado', U.fijo(x.comprado, 0) + ' lb'), UI.kpi('Usado en raciones', U.fijo(x.usado, 0) + ' lb'), UI.kpi('Aviso cuando queden', U.corto(x.limite, 0) + ' días')),
       UI.tabla([{ t: 'Fecha', v: function (e) { return U.fFecha(e.f); } }, { t: 'Movimiento', v: function (e) { return [NOM[e.t], e.t === 'conteo' && Math.abs(e.diferencia) > 0.05 ? h('small.ayuda', 'El programa calculaba ' + U.fijo(e.calculado, 1) + ' lb (' + (e.diferencia > 0 ? 'sobran ' : 'faltan ') + U.fijo(Math.abs(e.diferencia), 1) + ')') : null]; } },
         { t: 'Libras', n: 1, v: function (e) { return (e.t === 'uso' ? '− ' : (e.t === 'compra' ? '+ ' : '')) + U.fijo(e.lb, 1); } }, { t: 'Queda', n: 1, v: function (e) { return h('b', U.fijo(e.queda, 1)); } },
-        yo.anota ? { t: '', v: function (e) { return (e.t === 'conteo' || (e.t === 'inicial' && yo.d)) ? h('button.lnk', { type: 'button', onclick: function () { m.cerrar(); App.editarInventario(e.ref); } }, 'Corregir') : ''; } } : null], App.recientes(x.ev), { vacio: 'Sin movimientos todavía.', clase: 'chica' })],
+        yo.anota ? { t: '', v: function (e) { return (e.t === 'conteo' || (e.t === 'inicial' && yo.d)) ? h('button.lnk', { type: 'button', onclick: function () { m.cerrar(); App.editarInventario(e.ref); } }, 'Corregir') : ''; } } : null], (App.antiguoPrimero() ? x.ev : x.ev.slice().reverse()), { vacio: 'Sin movimientos todavía.', clase: 'chica' })],
       botones: [yo.anota ? { texto: 'Anotar conteo real', accion: function (mm) { mm.cerrar(); App.editarInventario(null, { tipo: 'conteo', ingrediente: ing }); } } : null, { texto: 'Cerrar', clase: 'sec', accion: function (mm) { mm.cerrar(); } }] });
   }
   App.editarInventario = function (id, base) {
@@ -249,7 +251,8 @@
     var c = C(), yo = App.yo;
     App.titulo(el, 'Salidas y embarques', yo.dinero ? 'Los animales que salen y el resultado de cada embarque.' : 'Los animales que salen de la ceba y su peso en finca.');
     if (yo.anota) el.appendChild(UI.acciones(UI.boton('+ Anotar salida', function () { App.editarSalida(null); })));
-    var lista = App.recientes(c.embarques()).sort(function (a, b) { return a.s.fecha < b.s.fecha ? 1 : a.s.fecha > b.s.fecha ? -1 : 0; });
+    var lista = App.porFecha(c.embarques(), function (e) { return e.s.fecha; });
+    if (lista.length > 1) el.appendChild(App.botonOrden());
     el.appendChild(UI.tabla([{ t: 'Fecha', v: function (e) { return U.fFecha(e.s.fecha); } }, { t: 'Tipo', v: function (e) { return e.tipo === 'cria' ? 'Salida a cría' : 'Venta'; } }, { t: 'Animales', n: 1, v: function (e) { return e.n; } }, { t: 'Peso en finca', n: 1, v: function (e) { return U.lb(e.pesoFinca) + ' lb'; } },
       yo.dinero ? { t: 'Comprador', v: function (e) { return e.v ? c.nombre(e.v.comprador) : ''; } } : null, yo.dinero ? { t: 'Venta', n: 1, v: function (e) { return e.completa ? U.B(e.venta) : UI.pill(yo.d ? 'Faltan datos' : 'Sin datos', 'oro'); } } : null,
       yo.dinero ? { t: 'Ganancia', n: 1, v: function (e) { return e.completa ? h('b', { style: e.ganancia < 0 ? { color: 'var(--rojo)' } : null }, U.B(e.ganancia)) : '—'; } } : null],

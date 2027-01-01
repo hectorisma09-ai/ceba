@@ -190,6 +190,14 @@ let M, PAG;
   await A.pon('Cada galón pesa', '11.7'); await A.pon('Cantidad', '55'); await A.pon('Precio', '2.34'); t = await A.modal().innerText(); ok(/Cada galón son\s*11\.7 lb/.test(t) && /Precio por libra\s*B\/\. 0\.200/.test(t) && /Entran al inventario\s*643\.5 lb/.test(t), 'factura por galones: saca las libras y el precio');
   await A.chip('Se compró por', 'Kilos'); ok(!(await A.modal().locator('.campo', { hasText: 'Cada galón pesa' }).isVisible()) && /Cada kilo son\s*2\.2 lb/.test(await A.modal().innerText()), 'factura por kilos: no pide tamaño y pasa a libras');
   await A.pie('Cancelar');
+  // orden: lo anotado va por fecha, de lo más antiguo a lo más reciente, y se puede voltear
+  await A.ir('facturas'); const fechasFac = () => p.$$eval('#vista table tbody tr td:first-child', c => c.map(x => x.textContent.trim().split('/').reverse().join('-')));
+  let ff = await fechasFac(); ok(ff.length > 2 && ff.every((x, i) => !i || ff[i - 1] <= x), 'facturas: de la más antigua a la más reciente'); ok(/Orden: más antiguo primero/.test(await A.texto()), 'facturas: dice en qué orden están');
+  await p.locator('#vista .orden button').click(); await p.waitForTimeout(150); ff = await fechasFac(); ok(ff.every((x, i) => !i || ff[i - 1] >= x) && /Orden: más reciente primero/.test(await A.texto()), 'facturas: el botón de orden las voltea');
+  await A.ir('racion'); await p.waitForTimeout(100); ok(/Orden: más reciente primero/.test(await A.texto()), 'el orden escogido vale para las demás listas');
+  await p.locator('#vista .orden button').click(); await p.waitForTimeout(150); ok(/Orden: más antiguo primero/.test(await A.texto()), 'el orden se puede devolver');
+  await A.ir('listas'); const nomIng = await p.$$eval('#vista .caja', cs => { const c = cs.find(x => /Ingredientes/.test(x.querySelector('h3').textContent)); return [...c.querySelectorAll('tbody tr td:first-child')].map(x => x.textContent.trim()); });
+  ok(nomIng.length > 3 && nomIng.every((x, i) => !i || nomIng[i - 1].localeCompare(x, 'es', { sensitivity: 'base', numeric: true }) <= 0), 'listas: los ingredientes van por abecedario');
   // nada se sale de la pantalla (celular chico)
   await p.setViewportSize({ width: 320, height: 640 });
   for (const id of await p.$$eval('#menu button', b => b.map(x => x.getAttribute('data-s')))) { await A.ir(id); await p.waitForTimeout(120); ok(await A.desborde() <= 0, 'dueño, 320 px: ' + id + ' no se sale'); }

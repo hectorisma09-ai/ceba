@@ -128,6 +128,9 @@ p.msg{margin:0 0 10px;white-space:pre-line}
 .btn.gigante{min-height:62px;font-size:19px;border-radius:14px}
 .lnk{background:none;border:0;color:var(--acento);text-decoration:underline;text-underline-offset:3px;font-size:inherit;padding:6px 2px;font-weight:600;display:inline-flex;align-items:center;gap:4px}
 .lnk.rojo{color:var(--rojo-tx)}
+.orden{display:flex;justify-content:flex-end;margin:-2px 0 6px}
+.orden .lnk{font-size:13.5px;text-decoration:none;color:var(--tinta2);font-weight:600;padding:6px 2px}
+.orden .lnk svg{width:16px;height:16px}
 .acciones{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
 .acciones .btn{flex:1 1 auto}
 .acciones.izq .btn{flex:0 1 auto}

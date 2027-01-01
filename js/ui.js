@@ -205,9 +205,15 @@
     return h('div.tw' + (fichas ? '.fichas' : ''), h('table' + (o.clase ? '.' + o.clase : ''), h('thead', h('tr', cols.map(function (c) { return h('th' + (c.n ? '.n' : ''), c.t); }))), tb));
   };
   /* Lista larga por partes, con botón "Ver más". */
-  UI.porPartes = function (filas, pintar, paso) {
+  /* Con "alFinal" se muestra el final de la lista (lo más reciente cuando va de antiguo a reciente) y el botón de arriba trae lo anterior. */
+  UI.porPartes = function (filas, pintar, paso, alFinal) {
     paso = paso || 60; var n = paso, zona = h('div');
-    function ver() { zona.innerHTML = ''; zona.appendChild(pintar(filas.slice(0, n))); if (filas.length > n) zona.appendChild(UI.boton('Ver más (' + (filas.length - n) + ' más)', function () { n += paso * 2; ver(); }, 'sec ancho')); }
+    function ver() {
+      zona.innerHTML = ''; var falta = filas.length - n, mas = function () { n += paso * 2; ver(); };
+      if (alFinal && falta > 0) zona.appendChild(UI.boton('Ver anteriores (' + falta + ' más)', mas, 'sec ancho'));
+      zona.appendChild(pintar(alFinal ? filas.slice(Math.max(0, falta)) : filas.slice(0, n)));
+      if (!alFinal && falta > 0) zona.appendChild(UI.boton('Ver más (' + falta + ' más)', mas, 'sec ancho'));
+    }
     ver(); return zona;
   };
   /* Pestañas dentro de una pantalla. */

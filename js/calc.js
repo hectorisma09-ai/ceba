@@ -27,8 +27,9 @@
       return '(quitado)';
     };
     /* Opciones para escoger: las activas, más la que ya tenía el registro aunque se haya quitado. */
-    C.lista = function (nombre, conId) { return T('listas').filter(function (x) { return x.lista === nombre && (x.activo !== false || x.id === conId); }); };
-    C.activos = function (tabla, conId) { return T(tabla).filter(function (x) { return x.activo !== false || x.id === conId; }); };
+    /* Las opciones para escoger salen en orden alfabético. */
+    C.lista = function (nombre, conId) { return U.porNombre(T('listas').filter(function (x) { return x.lista === nombre && (x.activo !== false || x.id === conId); })); };
+    C.activos = function (tabla, conId) { return U.porNombre(T(tabla).filter(function (x) { return x.activo !== false || x.id === conId; })); };
     C.corrales = function (conId) { return C.lista('corrales', conId); };
     C.buscaLista = function (lista, texto) { var n = U.norm(texto); return T('listas').filter(function (x) { return x.lista === lista && U.norm(x.nombre) === n; })[0] || null; };
 

@@ -5,8 +5,14 @@
   var SEXOS = [{ id: 'M', nombre: 'Macho' }, { id: 'H', nombre: 'Hembra' }];
   App.SEXOS = SEXOS;
 
-  /* Lo último anotado se ve arriba; los reportes y el Excel van en el orden en que se anotó. */
-  App.recientes = function (lista) { return lista.slice().reverse(); };
+  /* Lo anotado se ve por fecha, de lo más antiguo a lo más reciente. Con el botón de orden cada aparato lo puede voltear. */
+  var LL_ORDEN = 'ceba_orden';
+  App.antiguoPrimero = function () { try { return localStorage.getItem(LL_ORDEN) !== 'desc'; } catch (e) { return true; } };
+  App.porFecha = function (lista, fecha) { var l = U.porFecha(lista, fecha); return App.antiguoPrimero() ? l : l.reverse(); };
+  App.botonOrden = function () {
+    var asc = App.antiguoPrimero();
+    return h('div.orden', h('button.lnk', { type: 'button', title: 'Cambiar el orden', onclick: function () { try { localStorage.setItem(LL_ORDEN, asc ? 'desc' : 'asc'); } catch (e) {} App.pintar(); } }, icono('orden'), asc ? 'Orden: más antiguo primero' : 'Orden: más reciente primero'));
+  };
   App.titulo = function (el, titulo, sub) { el.appendChild(h('h2', titulo)); if (sub) el.appendChild(h('p.sub', sub)); };
   App.editarBtn = function (accion) { return h('button.lnk', { type: 'button', onclick: function (e) { e.stopPropagation(); accion(); } }, 'Corregir'); };
 
@@ -195,10 +201,11 @@
     var c = C(), yo = App.yo;
     App.titulo(el, 'Entrada de animales', 'Cada grupo que entra a la ceba se anota aquí.');
     if (yo.anota) el.appendChild(UI.acciones(UI.boton('+ Anotar una entrada', function () { App.editarEntrada(null); }), yo.listas ? UI.boton('Subir desde Excel', function () { App.ir('excel', { cual: 'animales' }); }, 'sec') : null));
+    if (DB('entradas').length > 1) el.appendChild(App.botonOrden());
     el.appendChild(UI.tabla([{ t: 'Fecha', v: function (e) { return U.fFecha(e.fecha); } }, { t: 'Origen', v: function (e) { return c.nombre(e.origen); } }, { t: 'Corral', v: function (e) { return c.nombre(e.corral); } },
       { t: 'Animales', n: 1, v: function (e) { return c.animalesDeEntrada(e.id).length; } },
       yo.dinero ? { t: 'Precio', n: 1, v: function (e) { var as = c.animalesDeEntrada(e.id), falta = as.some(function (a) { return c.precioEntrada(a.id) === null; }); return falta || !as.length ? UI.pill('Sin precio', 'oro') : U.B(U.suma(as, function (a) { return c.precioEntrada(a.id); })); } } : null],
-      App.recientes(DB('entradas')), { vacio: 'Todavía no hay entradas anotadas.', alTocar: function (e) { App.editarEntrada(e.id); } }));
+      App.porFecha(DB('entradas')), { vacio: 'Todavía no hay entradas anotadas.', alTocar: function (e) { App.editarEntrada(e.id); } }));
     if (est.abrir) { est.abrir = false; App.editarEntrada(null); }
   } });
 
@@ -286,13 +293,14 @@
     if (yo.anota) el.appendChild(UI.acciones(UI.boton('Cambio de corral', function () { App.editarCambio(null); }), UI.boton('Muerte', function () { App.editarMuerte(null); }, 'sec'), UI.boton('Conteo de corral', function () { App.editarConteo(null); }, 'sec')));
     el.appendChild(UI.pestanas([{ id: 'cambios', t: 'Cambios' }, { id: 'muertes', t: 'Muertes' }, { id: 'conteos', t: 'Conteos' }], est.tab, function (t) { est.tab = t; App.pintar(); }));
     var toca = yo.anota;
+    if (DB({ cambios: 'cambios', muertes: 'muertes', conteos: 'conteos' }[est.tab] || 'cambios').length > 1) el.appendChild(App.botonOrden());
     if (est.tab === 'cambios') el.appendChild(UI.tabla([{ t: 'Fecha', v: function (x) { return U.fFecha(x.fecha); } }, { t: 'Animales', v: function (x) { var l = (x.animales || []).map(function (id) { var a = c.reg('animales', id); return a ? '#' + a.numero : '?'; }); return l.length + ': ' + l.slice(0, 8).join(', ') + (l.length > 8 ? '…' : ''); } },
-      { t: 'De', v: function (x) { return c.nombre(x.de); } }, { t: 'A', v: function (x) { return c.nombre(x.a); } }, { t: 'Nota', v: function (x) { return x.nota; } }], App.recientes(DB('cambios')), { vacio: 'No hay cambios de corral anotados.', alTocar: toca ? function (x) { App.editarCambio(x.id); } : null }));
+      { t: 'De', v: function (x) { return c.nombre(x.de); } }, { t: 'A', v: function (x) { return c.nombre(x.a); } }, { t: 'Nota', v: function (x) { return x.nota; } }], App.porFecha(DB('cambios')), { vacio: 'No hay cambios de corral anotados.', alTocar: toca ? function (x) { App.editarCambio(x.id); } : null }));
     if (est.tab === 'muertes') el.appendChild(UI.tabla([{ t: 'Fecha', v: function (x) { return U.fFecha(x.fecha); } }, { t: 'Animal', v: function (x) { return c.rotulo(x.animal); } }, { t: 'Corral', v: function (x) { return c.nombre(c.ultimoCorral(x.animal)); } }, { t: 'Causa', v: function (x) { return c.nombre(x.causa) || 'Sin anotar'; } }, { t: 'Nota', v: function (x) { return x.nota; } },
-      yo.dinero ? { t: 'Pérdida', n: 1, v: function (x) { var p = c.precioEntrada(x.animal); return p === null ? UI.pill('Sin precio', 'oro') : U.B(p); } } : null], App.recientes(DB('muertes')), { vacio: 'No hay muertes anotadas.', alTocar: toca ? function (x) { App.editarMuerte(x.id); } : null }));
+      yo.dinero ? { t: 'Pérdida', n: 1, v: function (x) { var p = c.precioEntrada(x.animal); return p === null ? UI.pill('Sin precio', 'oro') : U.B(p); } } : null], App.porFecha(DB('muertes')), { vacio: 'No hay muertes anotadas.', alTocar: toca ? function (x) { App.editarMuerte(x.id); } : null }));
     if (est.tab === 'conteos') el.appendChild(UI.tabla([{ t: 'Fecha', v: function (x) { return U.fFecha(x.fecha); } }, { t: 'Corral', v: function (x) { return c.nombre(x.corral); } }, { t: 'Contados', n: 1, v: function (x) { return x.contados; } }, { t: 'Anotados', n: 1, v: function (x) { return c.conteo(x).anotados; } },
       { t: 'Resultado', v: function (x) { var r = c.conteo(x); return r.diferencia === 0 ? UI.pill('Cuadra', 'verde') : [UI.pill(r.texto, 'rojo'), ' ', x.revisado ? UI.pill('Revisado', 'gris') : UI.pill('Por revisar', 'oro')]; } }, { t: 'Nota', v: function (x) { return x.nota; } }],
-      App.recientes(DB('conteos')), { vacio: 'No hay conteos anotados.', alTocar: toca ? function (x) { App.editarConteo(x.id); } : null }));
+      App.porFecha(DB('conteos')), { vacio: 'No hay conteos anotados.', alTocar: toca ? function (x) { App.editarConteo(x.id); } : null }));
   } });
 
   function botonesReg(tabla, reg, guardar, textoBorrar) {

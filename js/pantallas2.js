@@ -14,13 +14,14 @@
     App.titulo(el, 'Ración del día', 'Lo que se le dio a cada corral, en la mañana y en la tarde.');
     el.appendChild(UI.acciones(yo.anota ? UI.boton('+ Anotar ración', function () { App.editarRacion(null); }) : null, UI.boton('Hoja en blanco para anotar', function () { App.Salida.hojaRaciones(); }, 'sec'),
       yo.listas ? UI.boton('Subir desde Excel', function () { App.ir('excel', { cual: 'raciones' }); }, 'sec') : null));
-    var lista = App.recientes(c.racionesCalc()).sort(function (a, b) { return a.r.fecha < b.r.fecha ? 1 : a.r.fecha > b.r.fecha ? -1 : 0; });
+    var lista = App.porFecha(c.racionesCalc(), function (o) { return o.r.fecha; });
+    if (lista.length > 1) el.appendChild(App.botonOrden());
     el.appendChild(UI.porPartes(lista, function (parte) {
       return UI.tabla([{ t: 'Fecha', v: function (o) { return [U.fFecha(o.r.fecha), o.x.revisar ? [h('br'), UI.pill('Por revisar', 'oro')] : null]; } }, { t: 'Turno', v: function (o) { return c.TURNOS[o.r.turno] || ''; } }, { t: 'Dieta', v: function (o) { return c.nombre(o.r.dieta); } },
         { t: 'Corrales', v: function (o) { return o.x.corrales.map(function (k) { return c.nombre(k.c) + ' (' + k.n + ')'; }).join(', '); } }, { t: '%', n: 1, v: function (o) { return U.pct(o.x.pct); } }, { t: 'Libras', n: 1, v: function (o) { return h('b', U.lb(o.x.lb)); } },
         { t: 'Lb por animal', n: 1, v: function (o) { return U.lb(o.x.lbPorAnimal); } }, { t: 'Costo', n: 1, v: function (o) { return U.B(o.x.costo); } }, { t: 'Por animal', n: 1, v: function (o) { return U.B(o.x.costoAnimal); } }],
         parte, { vacio: 'Todavía no hay raciones anotadas.', alTocar: yo.anota ? function (o) { App.editarRacion(o.r.id); } : null });
-    }, 40));
+    }, 40, App.antiguoPrimero()));
     if (est.abrir) { est.abrir = false; if (yo.anota) App.editarRacion(null); }
   } });
 
@@ -86,7 +87,7 @@
     if (est.vista === 'escalera') { pintarEscalera(el, est); return; }
     App.titulo(el, 'Dietas', 'La receta de cada mezcla y lo que cuesta hoy.');
     if (yo.d) el.appendChild(UI.acciones(UI.boton('+ Nueva dieta', function () { App.editarDieta(null); })));
-    var lista = DB('dietas').filter(function (d) { return d.activo !== false || est.verQuitadas; });
+    var lista = U.porNombre(DB('dietas').filter(function (d) { return d.activo !== false || est.verQuitadas; }));
     if (!lista.length) el.appendChild(UI.vacio('Todavía no hay dietas.'));
     el.appendChild(h('div.tarjetas', { style: { gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))', gap: '18px' } }, lista.map(function (d) {
       var rec = c.receta(d.id, hoy) || { ings: [], lbAnimal: 0 }, cl = c.costoLbReceta(rec, hoy), suma = c.sumaPct(rec.ings);
@@ -210,13 +211,14 @@
     /* un renglón por cada día y corral */
     var ses = {}, orden = [];
     DB('pesajes').forEach(function (p) { if (!p.peso) return; var k = p.fecha + '|' + p.corral, s = ses[k]; if (!s) { s = ses[k] = { k: k, fecha: p.fecha, corral: p.corral, tipo: p.tipo, regs: [] }; orden.push(s); } s.regs.push(p); });
-    orden.sort(function (a, b) { return a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0; });
+    orden = App.porFecha(orden);
+    if (orden.length > 1) el.appendChild(App.botonOrden());
     orden.forEach(function (s) { var serie = c.pesajesCorral(s.corral), i = serie.findIndex(function (d) { return d.f === s.fecha; }), d = serie[i]; s.d = d; s.gdp = (d && i > 0 && U.dias(serie[i - 1].f, d.f) > 0) ? (d.promedio - serie[i - 1].promedio) / U.dias(serie[i - 1].f, d.f) : null; });
     el.appendChild(UI.porPartes(orden, function (parte) {
       return UI.tabla([{ t: 'Fecha', v: function (s) { return U.fFecha(s.fecha); } }, { t: 'Corral', v: function (s) { return c.nombre(s.corral) || 'Sin corral'; } }, { t: 'Pesaje', v: function (s) { return c.TIPOS_PESAJE[s.tipo] || 'Intermedio'; } },
         { t: 'Animales', n: 1, v: function (s) { return s.d ? s.d.n + (s.d.porPromedio ? ' (promedio)' : '') : s.regs.length; } }, { t: 'Peso promedio', n: 1, v: function (s) { return s.d ? h('b', U.lb(s.d.promedio) + ' lb') : '—'; } }, { t: 'Lb por día', n: 1, v: function (s) { return s.gdp === null ? '—' : U.fijo(s.gdp, 2); } }],
         parte, { vacio: 'Todavía no hay pesajes.', alTocar: function (s) { verSesion(s); } });
-    }, 40));
+    }, 40, App.antiguoPrimero()));
     el.appendChild(UI.nota('Las libras por día de esta lista comparan el promedio del corral con el pesaje anterior de ese corral.', 'chico'));
   } });
 

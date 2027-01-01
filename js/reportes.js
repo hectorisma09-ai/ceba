@@ -92,7 +92,7 @@
   } };
   /* ---- Gastos ---- */
   R.gastos = { t: 'Gastos', graficos: [['tipo', 'Gastos por tipo'], ['mes', 'Gastos por mes']], armar: function (p) {
-    var c = C(), fs = DB('facturas').filter(function (f) { return dentro(f.fecha, p); }), g = {}, orden = [];
+    var c = C(), fs = U.porFecha(DB('facturas').filter(function (f) { return dentro(f.fecha, p); })), g = {}, orden = [];
     fs.forEach(function (f) { var k = f.clase === 'general' ? 'Gasto general: ' + (c.nombre(f.tipoGasto) || 'sin tipo') : (f.clase === 'ingrediente' ? 'Ingredientes' : (f.clase === 'producto' ? 'Productos de paquete' : 'Medicina de tratamientos sueltos')); if (!g[k]) { g[k] = { n: 0, m: 0 }; orden.push(k); } g[k].n++; g[k].m += U.n0(f.monto); });
     var tot = U.suma(fs, function (f) { return f.monto; }), mes = porMes(fs, function (f) { return f.fecha; }, function (f) { return U.n0(f.monto); });
     return { titulo: 'Gastos', sub: fechas(p), archivo: 'gastos', bloques: [
@@ -113,7 +113,7 @@
   } };
   /* ---- Sanitario ---- */
   R.sanitario = { t: 'Sanitario', graficos: [['paq', 'Costo por paquete']], armar: function (p) {
-    var c = C(), ap = DB('aplicaciones').filter(function (a) { return dentro(a.fecha, p); }), tr = DB('tratamientos').filter(function (t) { return dentro(t.fecha, p); }), porPaq = {}, tot = 0;
+    var c = C(), ap = U.porFecha(DB('aplicaciones').filter(function (a) { return dentro(a.fecha, p); })), tr = U.porFecha(DB('tratamientos').filter(function (t) { return dentro(t.fecha, p); })), porPaq = {}, tot = 0;
     ap.forEach(function (a) { var x = c.aplicacion(a); porPaq[a.paquete] = (porPaq[a.paquete] || 0) + x.total; tot += x.total; });
     var med = U.suma(DB('facturas').filter(function (f) { return f.clase === 'tratamiento' && dentro(f.fecha, p); }), function (f) { return f.monto; });
     return { titulo: 'Sanitario', sub: fechas(p), archivo: 'sanitario', bloques: [
@@ -124,7 +124,7 @@
   } };
   /* ---- Muertes ---- */
   R.muertes = { t: 'Muertes', graficos: [['causa', 'Muertes por causa'], ['mes', 'Muertes por mes']], armar: function (p) {
-    var c = C(), dinero = App.yo.dinero, ms = DB('muertes').filter(function (m) { return dentro(m.fecha, p); }), causa = {}, perdida = 0, sin = 0;
+    var c = C(), dinero = App.yo.dinero, ms = U.porFecha(DB('muertes').filter(function (m) { return dentro(m.fecha, p); })), causa = {}, perdida = 0, sin = 0;
     var filas = ms.map(function (m) { var a = c.reg('animales', m.animal) || {}, k = c.nombre(m.causa) || 'Sin anotar'; causa[k] = (causa[k] || 0) + 1; var f = [F(m.fecha), c.rotulo(m.animal), c.nombre(c.ultimoCorral(m.animal)), k, N(a.fechaEntrada ? U.dias(a.fechaEntrada, m.fecha) : null, a.fechaEntrada ? String(U.dias(a.fechaEntrada, m.fecha)) : '—'), m.nota || ''];
       if (dinero) { var pe = c.precioEntrada(m.animal); if (pe === null) sin++; else perdida += pe; f.push(pe === null ? 'Sin precio' : B(pe)); } return f; });
     var mes = porMes(ms, function (m) { return m.fecha; }, function () { return 1; });
@@ -147,8 +147,8 @@
     est.graficos = est.graficos || {};
     var def = R[est.cual], zona = h('div'), pide = def.pide || [];
     App.titulo(el, 'Reportes', 'Se pueden ver aquí, sacar en PDF o en Excel.');
-    var emb = c.embarques().slice().reverse();
-    if (est.cual === 'embarque' && (!est.salida || !c.reg('salidas', est.salida))) est.salida = emb.length ? emb[0].s.id : '';
+    var emb = U.porFecha(c.embarques(), function (e) { return e.s.fecha; });
+    if (est.cual === 'embarque' && (!est.salida || !c.reg('salidas', est.salida))) est.salida = emb.length ? emb[emb.length - 1].s.id : '';
     var f = UI.form([{ id: 'cual', t: 'Reporte', tipo: 'lista', sinVacio: true, ancho: true, valor: est.cual, opciones: disp.map(function (k) { return { id: k, nombre: R[k].t }; }), alCambiar: function (v) { est.cual = v; App.pintar(); } },
       pide.indexOf('salida') >= 0 ? { id: 'salida', t: 'Embarque', tipo: 'lista', sinVacio: true, ancho: true, valor: est.salida, opciones: emb.map(function (e) { return { id: e.s.id, nombre: U.fFecha(e.s.fecha) + ' · ' + (e.tipo === 'cria' ? 'Salida a cría' : (e.v ? c.nombre(e.v.comprador) : 'Venta')) + ' · ' + e.n + ' animales' }; }), alCambiar: function (v) { est.salida = v; ver(); } } : null,
       def.sinFechas ? null : { id: 'rango', t: 'Fechas', tipo: 'chips', ancho: true, valor: est.rango, opcional: true, opciones: RANGOS.map(function (r) { return { id: r[0], nombre: r[1] }; }), alCambiar: function (v) { if (!v) return; est.rango = v; var r = rango(v); est.desde = r[0]; est.hasta = r[1]; f.c.desde.set(r[0]); f.c.hasta.set(r[1]); ver(); } },

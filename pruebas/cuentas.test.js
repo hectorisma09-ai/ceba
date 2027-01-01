@@ -250,6 +250,12 @@ const CORR = [L('L1', 'corrales', 'Lote 1'), L('L2', 'corrales', 'Lote 2')];
 { const C = crearCalc({}); es(C.niveles(25, 65, 5), [25, 30, 35, 40, 45, 50, 55, 60, 65], '4.7 escalera del 25% al 65% de 5 en 5');
   const e = C.escalera(DIETA.versiones[0], 50, [40]); cerca(e.niveles[0].total, 550, '4.7 nivel 40% para 50 animales'); es(e.niveles[0].ings.map(i => i.acum), [330, 385, 440, 550], '4.7 báscula acumulada'); }
 
+/* ---- Orden: nombres por abecedario y lo anotado por fecha ---- */
+es(U.porNombre([{ nombre: 'Soya' }, { nombre: 'maíz' }, { nombre: 'Lote 10' }, { nombre: 'Lote 2' }, { nombre: 'Ácido' }, { nombre: 'Melaza' }]).map(x => x.nombre), ['Ácido', 'Lote 2', 'Lote 10', 'maíz', 'Melaza', 'Soya'], 'orden alfabético: sin tildes ni mayúsculas, y los números en su orden');
+es(U.porFecha([{ id: 1, fecha: '2026-03-05' }, { id: 2, fecha: '2026-01-02' }, { id: 3, fecha: '2026-03-05' }, { id: 4, fecha: '2026-02-01' }]).map(x => x.id), [2, 4, 1, 3], 'orden por fecha: del más antiguo al más reciente, y lo del mismo día como se anotó');
+{ const C = crearCalc({ listas: [L('b', 'corrales', 'Lote 2'), L('c', 'corrales', 'Lote 10'), L('a', 'corrales', 'Lote 1')], ingredientes: [{ id: 'x', nombre: 'Soya', activo: true }, { id: 'y', nombre: 'Maíz', activo: true }, { id: 'z', nombre: 'Afrecho', activo: false }] });
+  es(C.corrales().map(x => x.nombre), ['Lote 1', 'Lote 2', 'Lote 10'], 'los corrales salen en orden'); es(C.activos('ingredientes').map(x => x.nombre), ['Maíz', 'Soya'], 'los ingredientes para escoger salen por abecedario'); }
+
 /* ---- formato ---- */
 es([U.B(1111.8), U.B(13000), U.lb(412.5), U.lb(550), U.fFecha('2026-03-11'), U.num('1,234.50'), U.num('14,5'), U.num('')], ['B/. 1,111.80', 'B/. 13,000.00', '412.5', '550', '11/03/2026', 1234.5, 14.5, null], 'formato de dinero, libras y fechas');
 console.log('Cuentas: ' + n + ' revisiones pasaron. Los ejemplos de la sección 5 dan exactamente lo mismo.');

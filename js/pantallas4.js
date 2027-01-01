@@ -10,17 +10,17 @@
     var c = C(), yo = App.yo;
     App.titulo(el, 'Listas', yo.listas ? 'Las opciones que salen para escoger. Si le cambia el nombre a una, cambia en todo lo anotado.' : 'Las opciones que salen para escoger.');
     LISTAS.forEach(function (L) {
-      var items = DB('listas').filter(function (x) { return x.lista === L[0] && (x.activo !== false || yo.d); });
+      var items = U.porNombre(DB('listas').filter(function (x) { return x.lista === L[0] && (x.activo !== false || yo.d); }));
       el.appendChild(UI.caja(L[1], items.length ? h('div', items.map(function (x) {
         return h('span.chip' + (x.activo === false ? '.inactivo' : ''), x.nombre, yo.listas && x.activo !== false ? h('button.ren', { type: 'button', 'aria-label': 'Cambiar nombre de ' + x.nombre, onclick: function () { renombrar(x, L[1]); } }, icono('lapiz')) : null,
           yo.d ? h('button', { type: 'button', 'aria-label': (x.activo === false ? 'Volver a usar ' : 'Quitar ') + x.nombre, onclick: function () { quitar(x, L); } }, icono(x.activo === false ? 'devolver' : 'x')) : null);
       })) : h('p.sub', 'Todavía no hay ninguna.'), yo.listas ? UI.boton('+ Agregar', function () { App.agregarALista(L[0], 'Agregar a ' + L[1].toLowerCase()); }, 'sec chico') : null));
     });
     el.appendChild(UI.caja('Ingredientes', UI.tabla([{ t: 'Ingrediente', v: function (i) { return h('b', i.nombre); } }, { t: 'Precio hoy (quintal)', n: 1, v: function (i) { var p = c.precioIng(i.id, U.hoy()); return p === null ? UI.pill('Sin precio', 'oro') : U.B(p * 100); } },
-      { t: 'Aviso de inventario', n: 1, v: function (i) { return U.corto(i.diasAviso === null || i.diasAviso === undefined ? c.aj('diasInventario') : i.diasAviso, 0) + ' días'; } }], DB('ingredientes').filter(function (i) { return i.activo !== false; }), { vacio: 'Todavía no hay ingredientes.', alTocar: yo.listas ? function (i) { App.editarIngrediente(i.id); } : null }),
+      { t: 'Aviso de inventario', n: 1, v: function (i) { return U.corto(i.diasAviso === null || i.diasAviso === undefined ? c.aj('diasInventario') : i.diasAviso, 0) + ' días'; } }], c.activos('ingredientes'), { vacio: 'Todavía no hay ingredientes.', alTocar: yo.listas ? function (i) { App.editarIngrediente(i.id); } : null }),
       yo.listas ? UI.boton('+ Agregar ingrediente', function () { App.editarIngrediente(null); }, 'sec chico') : null));
-    el.appendChild(UI.caja('Productos sanitarios', UI.nota(DB('productos').filter(function (p) { return p.activo !== false; }).map(function (p) { return p.nombre; }).join(' · ') || 'Todavía no hay productos.'), UI.boton('Ver productos', function () { App.ir('sanitario', { tab: 'prod' }); }, 'sec chico')));
-    if (yo.dinero) el.appendChild(UI.caja('Compradores', UI.tabla([{ t: 'Comprador', v: function (p) { return h('b', p.nombre); } }, { t: 'Precio normal por lb en canal', n: 1, v: function (p) { return U.B(p.precioLb); } }], DB('compradores').filter(function (p) { return p.activo !== false; }), { vacio: 'Todavía no hay compradores.', alTocar: yo.d ? function (p) { App.editarComprador(p.id); } : null }),
+    el.appendChild(UI.caja('Productos sanitarios', UI.nota(c.activos('productos').map(function (p) { return p.nombre; }).join(' · ') || 'Todavía no hay productos.'), UI.boton('Ver productos', function () { App.ir('sanitario', { tab: 'prod' }); }, 'sec chico')));
+    if (yo.dinero) el.appendChild(UI.caja('Compradores', UI.tabla([{ t: 'Comprador', v: function (p) { return h('b', p.nombre); } }, { t: 'Precio normal por lb en canal', n: 1, v: function (p) { return U.B(p.precioLb); } }], c.activos('compradores'), { vacio: 'Todavía no hay compradores.', alTocar: yo.d ? function (p) { App.editarComprador(p.id); } : null }),
       yo.d ? UI.boton('+ Agregar comprador', function () { App.editarComprador(null); }, 'sec chico') : null));
   } });
   function renombrar(x, titulo) {
@@ -125,7 +125,7 @@
     el.appendChild(UI.nota('Cada persona entra con su propia clave. La pantalla de entrada nunca muestra quiénes tienen clave.'));
     el.appendChild(UI.acciones(UI.boton('+ Agregar persona', function () { persona(null); })));
     el.appendChild(UI.tabla([{ t: 'Nombre', v: function (p) { return h('b', p.nombre); } }, { t: 'Perfil', v: function (p) { var x = PERFILES.filter(function (q) { return q.id === p.perfil; })[0]; return x ? x.nombre : p.perfil; } }, { t: 'Clave', v: function (p) { return p.clave ? 'Tiene clave' : UI.pill('Sin clave', 'rojo'); } },
-      { t: 'Estado', v: function (p) { return p.activo === false ? UI.pill('No puede entrar', 'gris') : UI.pill('Puede entrar', 'verde'); } }], DB('personas'), { alTocar: function (p) { persona(p.id); } }));
+      { t: 'Estado', v: function (p) { return p.activo === false ? UI.pill('No puede entrar', 'gris') : UI.pill('Puede entrar', 'verde'); } }], U.porNombre(DB('personas')), { alTocar: function (p) { persona(p.id); } }));
     el.appendChild(UI.nota('Las claves se guardan en la hoja de Google, en la pestaña “personas”. También las puede escribir o cambiar directo ahí.', 'chico'));
   }
   function persona(id) {
@@ -158,7 +158,7 @@
     function pintar() {
       zona.innerHTML = ''; var r = est.c;
       zona.appendChild(h('div.aviso' + (r.automatica ? '.verde' : '.rojo'), r.automatica ? 'La copia de todos los días está activa. Carpeta en su Drive: “' + r.carpeta + '”.' : 'La copia de todos los días NO está activa. En la hoja de Google abra el menú Ceba y toque “Instalar o actualizar”.'));
-      zona.appendChild(UI.tabla([{ t: 'Copia', v: function (x) { return x.nombre; } }, { t: 'Hecha el', v: function (x) { return U.fHora(x.fecha); } }], r.copias, { vacio: 'Todavía no hay copias.' }));
+      zona.appendChild(UI.tabla([{ t: 'Copia', v: function (x) { return x.nombre; } }, { t: 'Hecha el', v: function (x) { return U.fHora(x.fecha); } }], U.porFecha(r.copias || []), { vacio: 'Todavía no hay copias.' }));
     }
     if (est.c) pintar(); else { zona.appendChild(h('p.cargando', 'Buscando las copias…')); Api.pedir('copias').then(function (r) { est.c = r; pintar(); }, function (e) { zona.innerHTML = ''; zona.appendChild(h('div.aviso.rojo', 'No se pudo ver las copias: ' + e.aviso)); }); }
   }
