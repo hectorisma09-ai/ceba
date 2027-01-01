@@ -3,10 +3,12 @@ const fs = require('fs'), vm = require('vm'), path = require('path'), crypto = r
 
 function crearGas(opts = {}) {
   const hojas = [];                       // {nombre, celdas:[[...]], maxF, maxC}
+  const cuenta = { lecturas: 0, celdasLeidas: 0, escrituras: 0, otras: 0 };   // cuántas veces se toca la hoja: cada una le cuesta tiempo a Google
   class Rango {
     constructor(h, f, c, nf, nc) { this.h = h; this.f = f; this.c = c; this.nf = nf; this.nc = nc; }
-    getValues() { const o = []; for (let i = 0; i < this.nf; i++) { const fila = []; for (let j = 0; j < this.nc; j++) { const r = this.h.celdas[this.f - 1 + i]; fila.push(r && r[this.c - 1 + j] !== undefined ? r[this.c - 1 + j] : ''); } o.push(fila); } return o; }
+    getValues() { cuenta.lecturas++; cuenta.celdasLeidas += this.nf * this.nc; const o = []; for (let i = 0; i < this.nf; i++) { const fila = []; for (let j = 0; j < this.nc; j++) { const r = this.h.celdas[this.f - 1 + i]; fila.push(r && r[this.c - 1 + j] !== undefined ? r[this.c - 1 + j] : ''); } o.push(fila); } return o; }
     setValues(v) {
+      cuenta.escrituras++;
       if (v.length !== this.nf || v.some(x => x.length !== this.nc)) throw new Error('setValues: tamaño distinto al rango');
       if (this.f + this.nf - 1 > this.h.maxF || this.c + this.nc - 1 > this.h.maxC) throw new Error('fuera de los límites de la hoja');
       for (let i = 0; i < this.nf; i++) { const fi = this.f - 1 + i; while (this.h.celdas.length <= fi) this.h.celdas.push([]); for (let j = 0; j < this.nc; j++) { let x = v[i][j]; if (typeof x !== 'string') throw new Error('se esperaba texto en la celda, llegó ' + typeof x); if (x.startsWith("'")) x = x.slice(1); this.h.celdas[fi][this.c - 1 + j] = x; } }
@@ -31,8 +33,8 @@ function crearGas(opts = {}) {
   const props = {}, cache = {}, disparadores = [], copias = [];
   const ctx = {
     SpreadsheetApp: { getActiveSpreadsheet: () => ss, getUi: () => { throw new Error('sin ui'); } },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); } }) },
-    CacheService: { getScriptCache: () => ({ get: k => (cache[k] && cache[k].hasta > Date.now() ? cache[k].v : null), put: (k, v, s) => { cache[k] = { v, hasta: Date.now() + (s || 600) * 1000 }; }, remove: k => { delete cache[k]; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => { cuenta.otras++; return k in props ? props[k] : null; }, setProperty: (k, v) => { cuenta.otras++; props[k] = String(v); } }) },
+    CacheService: { getScriptCache: () => ({ get: k => { cuenta.otras++; return cache[k] && cache[k].hasta > Date.now() ? cache[k].v : null; }, put: (k, v, s) => { cuenta.otras++; cache[k] = { v, hasta: Date.now() + (s || 600) * 1000 }; }, remove: k => { delete cache[k]; } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Utilities: {
       formatDate: (d, z, f) => { const p = new Intl.DateTimeFormat('en-CA', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).formatToParts(d).reduce((a, x) => (a[x.type] = x.value, a), {}); if (p.hour === '24') p.hour = '00';
@@ -48,8 +50,10 @@ function crearGas(opts = {}) {
     getFiles: () => { let i = 0; const l = copias.filter(x => !x.basura); return { hasNext: () => i < l.length, next: () => { const x = l[i++]; return { getDateCreated: () => new Date(x.t), getName: () => x.n, setTrashed: () => { x.basura = true; } }; } }; } };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(opts.codigo || path.join(__dirname, '..', 'servidor', 'Codigo.gs'), 'utf8'), ctx);
-  const llamar = cuerpo => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(cuerpo) } }).texto);
-  return { ctx, ss, hojas, props, cache, copias, llamar,
+  const llamar = cuerpo => { deCero(); return JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(cuerpo) } }).texto); };
+  /* En Google cada llamada empieza de cero: aquí se borra lo que el código recordaba de la llamada anterior. */
+  const deCero = () => { try { vm.runInContext('HOJAS_ = {}; SS_ = null; if (typeof RECORDAR_ !== "undefined") { RECORDAR_ = false; LEIDAS_ = {}; }', ctx); } catch (e) {} };
+  return { ctx, ss, hojas, props, cache, copias, llamar, cuenta, deCero,
     celdas: n => hojas.find(x => x.nombre === n).celdas,
     /* escribir a mano en una celda, como lo haría el dueño en la hoja */
     escribirAMano(hoja, idCol0, columna, valor) { const h = hojas.find(x => x.nombre === hoja); const c = h.celdas[0].indexOf(columna); const f = h.celdas.find((r, i) => i > 0 && r[0] === idCol0); f[c] = valor; ctx.onEdit({ range: { getSheet: () => h.api } }); } };

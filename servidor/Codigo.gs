@@ -9,7 +9,7 @@
  */
 
 var ZONA = 'America/Panama';
-var VERSION_SERVIDOR = 1;
+var VERSION_SERVIDOR = 2;
 var COPIAS_A_GUARDAR = 30;
 var DIAS_SESION = 60;
 
@@ -118,29 +118,43 @@ function columnas_(t) {
   return lista.map(function (c) { var x = c.split(':'); return { n: x[0], tipo: x[1] || 's' }; });
 }
 
-/* Trae la pestaña; si no existe la crea, y si le falta una columna se la agrega. */
 var HOJAS_ = {};
+/* Trae la pestaña; si no existe, la crea con sus títulos. */
 function hoja_(t) {
   if (HOJAS_[t]) return HOJAS_[t];
-  var ss = ss_(), sh = ss.getSheetByName(t), cols = columnas_(t).map(function (c) { return c.n; });
+  var ss = ss_(), sh = ss.getSheetByName(t);
   if (!sh) {
+    var cols = columnas_(t).map(function (c) { return c.n; });
     sh = ss.insertSheet(t);
     sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).setNumberFormat('@');
     sh.getRange(1, 1, 1, cols.length).setValues([cols]);
     sh.setFrozenRows(1);
-  } else {
-    var ancho = Math.max(sh.getLastColumn(), 1);
-    var enc = sh.getRange(1, 1, 1, ancho).getValues()[0].map(String);
-    var faltan = cols.filter(function (c) { return enc.indexOf(c) < 0; });
-    if (faltan.length) {
-      var desde = (enc.length === 1 && enc[0] === '') ? 1 : enc.length + 1;
-      if (desde + faltan.length - 1 > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), desde + faltan.length - 1 - sh.getMaxColumns());
-      sh.getRange(1, desde, sh.getMaxRows(), faltan.length).setNumberFormat('@');
-      sh.getRange(1, desde, 1, faltan.length).setValues([faltan]);
-    }
   }
   HOJAS_[t] = sh;
   return sh;
+}
+/* Si a la pestaña le falta una columna, se la agrega. Se revisa con los títulos que ya se leyeron, sin leer de más.
+   Devuelve true si agregó algo (entonces hay que volver a leer). */
+function completar_(t, sh, enc) {
+  var cols = columnas_(t).map(function (c) { return c.n; });
+  var faltan = cols.filter(function (c) { return enc.indexOf(c) < 0; });
+  if (!faltan.length) return false;
+  var desde = (enc.length === 1 && enc[0] === '') ? 1 : enc.length + 1;
+  if (desde + faltan.length - 1 > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), desde + faltan.length - 1 - sh.getMaxColumns());
+  sh.getRange(1, desde, sh.getMaxRows(), faltan.length).setNumberFormat('@');
+  sh.getRange(1, desde, 1, faltan.length).setValues([faltan]);
+  return true;
+}
+
+/* Solo los títulos de una pestaña, sin leer sus filas. Sirve para agregar renglones al final. */
+function cabeza_(t) {
+  var sh = hoja_(t), cols = columnas_(t);
+  var titulos = function () { return sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(String); };
+  var enc = titulos();
+  if (completar_(t, sh, enc)) enc = titulos();
+  var pos = {};
+  cols.forEach(function (c) { pos[c.n] = enc.indexOf(c.n); });
+  return { t: t, sh: sh, cols: cols, enc: enc, pos: pos };
 }
 
 function deCelda_(v, tipo) {
@@ -174,10 +188,19 @@ function aCelda_(v, tipo) {
 }
 
 /* Lee una pestaña completa. */
+/* Mientras se guarda (con el candado puesto), cada pestaña se lee una sola vez y se aprovecha para responder. */
+var RECORDAR_ = false, LEIDAS_ = {};
 function leer_(t) {
+  if (RECORDAR_ && LEIDAS_[t]) return LEIDAS_[t];
+  var d = leerHoja_(t);
+  if (RECORDAR_) LEIDAS_[t] = d;
+  return d;
+}
+function leerHoja_(t) {
   var sh = hoja_(t), cols = columnas_(t);
   var valores = sh.getDataRange().getValues();
   var enc = valores.length ? valores[0].map(String) : [];
+  if (completar_(t, sh, enc)) { valores = sh.getDataRange().getValues(); enc = valores[0].map(String); }
   var pos = {};
   cols.forEach(function (c) { pos[c.n] = enc.indexOf(c.n); });
   var filas = [], porId = {};
@@ -324,8 +347,8 @@ function aSalir_(p, yo) {
 
 /* ===================== MANDAR LOS DATOS ===================== */
 
-function aSync_(p, yo) {
-  var mias = p.v || {}, vers = versiones_(), datos = {}, vOut = {};
+function aSync_(p, yo, versYa) {
+  var mias = p.v || {}, vers = versYa || versiones_(), datos = {}, vOut = {};
   Object.keys(T).forEach(function (t) {
     if (T[t].leer.indexOf(yo.perfil) < 0) return;     /* lo que no puede ver, no se le manda */
     var v = vers[t] || 0;
@@ -366,7 +389,9 @@ function aGuardar_(p, yo) {
 
   var lock = LockService.getScriptLock();
   try { lock.waitLock(28000); } catch (e) { throw fallo_('La hoja está ocupada guardando otra cosa. Vuelva a intentar en un momento.'); }
+  var res;
   try {
+    RECORDAR_ = true; LEIDAS_ = {};
     var ahora = ahora_(), orden = [], grupos = {}, historial = [], tocaPersonas = false;
     ops.forEach(function (op) {
       if (!T[op.t]) throw fallo_('La página quiso guardar en un lugar que la hoja no conoce (' + op.t + ').');
@@ -420,10 +445,12 @@ function aGuardar_(p, yo) {
     var tocadas = [];
     listos.forEach(function (x) { if (x.cambiadas.length || x.nuevas.length) { escribir_(x.d, x.cambiadas, x.nuevas); tocadas.push(x.d.t); } });
     anotarHistorial_(historial, yo, ahora, p.nota, p.grupo);
-    if (tocadas.length) subirVersion_(tocadas);
+    var vers = tocadas.length ? subirVersion_(tocadas) : null;
     if (tocaPersonas) olvidarSesiones_();
-  } finally { lock.releaseLock(); }
-  return aSync_(p, yo);
+    /* La respuesta se arma aquí mismo, con el candado puesto y con lo que ya se leyó: así no se vuelve a leer la hoja. */
+    res = aSync_(p, yo, vers);
+  } finally { RECORDAR_ = false; LEIDAS_ = {}; lock.releaseLock(); }
+  return res;
 }
 
 /* Reglas propias de algunas pestañas. */
@@ -458,7 +485,8 @@ function revisarDuenos_(d) {
 function anotarHistorial_(lista, yo, ahora, nota, grupo) {
   if (!lista.length) return;
   /* El número de cada cambio lleva la hora y además un trozo al azar: así nunca se repite, aunque dos cambios se guarden en el mismo instante. */
-  var h = leer_('historial'), base = Date.now().toString(36) + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+  /* El historial se agrega al final sin leerlo completo: así guardar no se vuelve lento con el tiempo. */
+  var h = cabeza_('historial'), base = Date.now().toString(36) + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
   var nuevas = lista.map(function (x, i) {
     return { id: 'h' + base + '_' + i, fecha: ahora, persona: yo.nombre, perfil: PERFILES[yo.perfil], tabla: x.tabla, reg: x.reg, accion: x.accion,
       antes: x.antes, despues: x.despues, nota: String(x.nota || nota || '').slice(0, 500), grupo: String(grupo || ''), devuelto: null };
@@ -598,8 +626,7 @@ function onEdit(e) {
  * Crea las pestañas que falten y deja lista la copia de cada día. No borra nada.
  */
 function instalar() {
-  Object.keys(T).forEach(function (t) { hoja_(t); });
-  hoja_('historial'); hoja_('sesiones');
+  Object.keys(T).concat(['historial', 'sesiones']).forEach(function (t) { cabeza_(t); });   /* crea las pestañas que falten y completa sus títulos */
   var ahora = ahora_();
   function sembrar(t, filas) {
     var d = leer_(t), nuevas = [];

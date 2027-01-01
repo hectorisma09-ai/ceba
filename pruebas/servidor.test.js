@@ -112,6 +112,23 @@ r = L({ a: 'sync', token: E, v: {} }); ok(r.datos.animales.filas[0][r.datos.anim
 r = L({ a: 'copiaAhora', token: D }); ok(r.ok && r.copias.length === 1 && r.automatica, 'copia a mano y copia diaria activa');
 for (let i = 0; i < 35; i++) g.ctx.copiaDiaria();
 ok(L({ a: 'copias', token: D }).copias.length === 30 && g.copias.filter(x => !x.basura).length === 30, 'se guardan las últimas 30');
+// rapidez: guardar no vuelve a leer lo que ya leyó, ni lee el historial completo
+{ const filasH = () => g.celdas('historial').filter(x => x && x[0]).length;
+  let s0 = L({ a: 'sync', token: D, v: {} }); const hAntes = filasH(), cero = () => Object.keys(g.cuenta).forEach(k => g.cuenta[k] = 0);
+  cero(); r = L({ a: 'guardar', token: D, v: s0.v, ops: [{ t: 'listas', o: { id: 'rapA', lista: 'razas', nombre: 'Rápida A', activo: true } }] });
+  ok(r.ok && g.cuenta.lecturas <= 2 && g.cuenta.escrituras === 2, 'guardar toca la hoja lo mínimo: ' + g.cuenta.lecturas + ' lecturas y ' + g.cuenta.escrituras + ' escrituras');
+  ok(Object.keys(r.datos).join() === 'listas' && r.datos.listas.filas.some(f => f.indexOf('Rápida A') >= 0) && r.v.listas === s0.v.listas + 1, 'la respuesta de guardar trae lo recién guardado');
+  ok(filasH() === hAntes + 1 && g.celdas('historial')[filasH() - 1].join('|').indexOf('rapA') > 0, 'el historial se agrega al final, sin huecos');
+  const leidasH = g.cuenta.celdasLeidas; cero(); r = L({ a: 'guardar', token: D, v: r.v, ops: [{ t: 'listas', o: { id: 'rapB', lista: 'razas', nombre: 'Rápida B', activo: true } }] });
+  ok(r.ok && filasH() === hAntes + 2, 'el segundo cambio también queda en el historial');
+  cero(); const s1 = L({ a: 'sync', token: D, v: r.v }); ok(s1.ok && !Object.keys(s1.datos).length && g.cuenta.lecturas === 0, 'si nada cambió, no se lee ninguna pestaña');
+  cero(); const s2 = L({ a: 'sync', token: D, v: {} }); ok(s2.ok && g.cuenta.lecturas <= Object.keys(s2.datos).length, 'abrir de cero lee cada pestaña una sola vez (' + g.cuenta.lecturas + ' lecturas)');
+  ok(JSON.stringify(s2.datos.listas) === JSON.stringify(r.datos.listas), 'lo que respondió al guardar es igual a lo que hay en la hoja');
+  // si alguien borra un título a mano, al rato el código lo vuelve a poner
+  const hl = g.hojas.find(x => x.nombre === 'listas'), col = hl.celdas[0].indexOf('activo'); hl.celdas[0][col] = '';
+  ok(L({ a: 'sync', token: D, v: {} }).ok && hl.celdas[0].indexOf('activo') >= 0, 'un título borrado a mano se repone en la siguiente llamada');
+  L({ a: 'guardar', token: D, ops: [{ t: 'listas', borrar: true, id: 'rapA' }, { t: 'listas', borrar: true, id: 'rapB' }] }); }
+
 // muchos intentos fallidos se frenan
 for (let i = 0; i < 14; i++) L({ a: 'entrar', clave: 'mala' + i });
 ok(/Demasiados/.test(L({ a: 'entrar', clave: 'toro2026' }).error), 'freno a los intentos');
