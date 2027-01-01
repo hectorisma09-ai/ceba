@@ -63,8 +63,16 @@
       var o = { id: U.id('r'), fecha: fe, turno: turno, dieta: di.id, corrales: [k], forma: lb !== null && pc === null ? 'lb' : 'pct', valor: lb !== null && pc === null ? lb : pc, comedero: cm, nota: texto(r['nota']) };
       return { ops: [{ t: 'raciones', o: o }], mal: mal, ojo: c.avisoRacion(o) };
     } };
+  /* Unidad de una compra escrita en Excel: qq, lb, kg, "saco de 25 kg", "paquete 50 lb", "galón de 11.7 lb", "litro de 3.1 lb". */
+  function aUnidad(celda) {
+    var t = U.norm(celda), s = /(\d+(?:[.,]\d+)?)\s*(kg|kilo|k\b|lb|libra)/.exec(t), tam = s ? Number(s[1].replace(',', '.')) + (s[2].charAt(0) === 'k' ? 'kg' : 'lb') : '';
+    if (/sac|bult|paq|bols/.test(t)) return tam ? 'saco:' + tam : 'saco';
+    if (/^gal/.test(t)) return tam ? 'gal:' + tam : 'gal';
+    if (/^(lt|lit|l\b)/.test(t)) return tam ? 'lt:' + tam : 'lt';
+    if (t.charAt(0) === 'k') return 'kg'; if (t.charAt(0) === 'l') return 'lb'; return 'qq';
+  }
   P.facturas = { t: 'Facturas y gastos', archivo: 'plantilla-facturas', cols: function () { return ['Fecha', 'Clase', 'Proveedor', 'Número de factura', 'Ingrediente o producto', 'Cantidad', 'Unidad', 'Precio', 'Tipo de gasto', 'Corral', 'Desde', 'Hasta', 'Monto', 'Nota']; },
-    ejemplo: function () { return ['05/02/2026', 'ingrediente', '', 'F-1001', 'Maíz Molido', 100, 'qq', 15.5, '', '', '', '', 1550, '']; }, ayuda: 'Clase: ingrediente, producto, tratamiento o general. Unidad: qq o lb. En “general” llene Tipo de gasto y, si quiere, Desde y Hasta.',
+    ejemplo: function () { return ['05/02/2026', 'ingrediente', '', 'F-1001', 'Maíz Molido', 100, 'qq', 15.5, '', '', '', '', 1550, '']; }, ayuda: 'Clase: ingrediente, producto, tratamiento o general. Unidad: qq, lb, kg, o el saco con su tamaño (“saco de 25 kg”, “saco de 50 lb”), o galón o litro con lo que pesa (“galón de 11.7 lb”, “litro de 3.1 lb”). En “general” llene Tipo de gasto y, si quiere, Desde y Hasta.',
     preparar: function () { return { nuevasListas: {} }; },
     revisar: function (r, ctx) {
       var c = C(), mal = [], ojo = [], ops = [], fe = aFecha(r['fecha']), cl = n(r['clase']), monto = U.num(r['monto']), cant = U.num(r['cantidad']), precio = U.num(r['precio']);
@@ -74,7 +82,7 @@
       var o = { id: U.id('f'), fecha: fe || '', clase: clase, numero: texto(r['numerodefactura']), monto: monto, cantidad: null, unidad: '', precio: null, ingrediente: '', producto: '', alcance: '', tipoGasto: '', desde: '', hasta: '', nota: texto(r['nota']) };
       function lista(campo, nombre, valorCelda) { var x = deLista(nombre, valorCelda); if (x.id === null) { var llave = nombre + '|' + U.norm(x.texto), nu = ctx.nuevasListas[llave]; if (!nu) { nu = ctx.nuevasListas[llave] = { id: U.id('l'), lista: nombre, nombre: x.texto, activo: true }; ops.push({ t: 'listas', o: nu }); } ojo.push('“' + x.texto + '” no está en la lista: se agrega'); o[campo] = nu.id; } else o[campo] = x.id; }
       lista('proveedor', 'proveedores', r['proveedor']);
-      if (clase === 'ingrediente') { var ig = deTabla('ingredientes', r['ingredienteoproducto']); if (!ig.id) mal.push(ig.id === null ? 'El ingrediente “' + ig.texto + '” no existe' : 'Falta el ingrediente'); o.ingrediente = ig.id || ''; o.cantidad = cant; o.precio = precio; o.unidad = n(r['unidad']).indexOf('l') === 0 ? 'lb' : 'qq'; if (cant === null) ojo.push('Sin cantidad: no entra al inventario'); }
+      if (clase === 'ingrediente') { var ig = deTabla('ingredientes', r['ingredienteoproducto']); if (!ig.id) mal.push(ig.id === null ? 'El ingrediente “' + ig.texto + '” no existe' : 'Falta el ingrediente'); o.ingrediente = ig.id || ''; o.cantidad = cant; o.precio = precio; o.unidad = aUnidad(r['unidad']); if (o.unidad === 'saco') mal.push('Falta de cuánto es el saco (por ejemplo “saco de 25 kg”)'); if (o.unidad === 'gal' || o.unidad === 'lt') mal.push('Falta cuántas libras pesa cada ' + (o.unidad === 'gal' ? 'galón (por ejemplo “galón de 11.7 lb”)' : 'litro (por ejemplo “litro de 3.1 lb”)')); if (cant === null) ojo.push('Sin cantidad: no entra al inventario'); }
       if (clase === 'producto') { var pr = deTabla('productos', r['ingredienteoproducto']); if (!pr.id) mal.push(pr.id === null ? 'El producto “' + pr.texto + '” no existe' : 'Falta el producto'); o.producto = pr.id || ''; o.cantidad = cant; o.precio = precio; }
       if (clase === 'tratamiento') { var co = deLista('corrales', r['corral']); if (co.id === null) mal.push('El corral “' + co.texto + '” no está en la lista'); o.alcance = co.id || 'ceba'; }
       if (clase === 'general') { if (!texto(r['tipodegasto'])) mal.push('Falta el tipo de gasto'); else lista('tipoGasto', 'tiposGasto', r['tipodegasto']); var d = aFecha(r['desde']), hh = aFecha(r['hasta']); if (d === null || hh === null) mal.push('El período no se entiende'); o.desde = d || ''; o.hasta = hh || ''; }

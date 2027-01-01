@@ -173,6 +173,23 @@ let M, PAG;
   await A.tab('Ajustes'); await p.locator('.campo', { hasText: 'Nombre del programa' }).locator('input').fill('Ceba I9'); await Promise.all([p.waitForNavigation(), A.boton('Guardar ajustes')]);
   await p.waitForSelector('#cabecera h1'); ok(/CEBA I9/i.test(await p.locator('#cabecera h1').innerText()), 'el dueño cambia el nombre del programa');
   await A.ir('mas'); await A.tab('Copias'); await p.waitForSelector('#vista .aviso'); await A.boton('Hacer una copia ahora'); await p.waitForSelector('#vista table'); ok(/está activa/.test(await A.texto()), 'copias: diaria activa y copia a mano');
+  // facturas en sacos, galones y kilos: el programa lo pasa todo a libras
+  await A.ir('facturas'); await A.boton('+ Anotar factura o gasto'); await A.pon('Ingrediente', 'Soya'); await A.chip('Se compró por', 'Sacos o paquetes');
+  ok(await A.modal().locator('.campo', { hasText: 'Cada saco trae' }).isVisible() && await A.modal().locator('.campo', { hasText: 'Eso es en' }).isVisible(), 'factura por sacos: pregunta cuánto trae cada saco');
+  await A.pon('Cantidad', '40'); await A.pon('Precio', '16'); await A.pie('Guardar'); ok(/Falta llenar/.test(await p.locator('.toast').last().innerText()), 'factura por sacos: no deja guardar sin el tamaño del saco');
+  await p.evaluate(() => document.querySelectorAll('.toast').forEach(x => x.remove()));
+  await A.pon('Cada saco trae', '25'); t = await A.modal().innerText();
+  ok(/Cada saco son\s*55\.12 lb/.test(t) && /Entran al inventario\s*2,?204\.62 lb/.test(t) && /por quintal\s*B\/\. 29\.03/.test(t), 'factura por sacos: saca las libras y el precio por quintal');
+  ok((await A.modal().locator('.campo', { hasText: 'Monto total' }).locator('input').inputValue()) === '640', 'factura por sacos: saca el monto'); await A.pie('Guardar'); await A.guardado();
+  const facs = await A.db('facturas'); ok(facs[facs.length - 1].unidad === 'saco:25kg' && facs[facs.length - 1].cantidad === 40, 'factura por sacos: queda guardada con su tamaño'); ok(/Soya · 40 sacos de 25 kg a B\/\. 16\.00/.test(await A.texto()), 'factura por sacos: se lee en la lista');
+  ok(Math.abs(await p.evaluate(() => { const i = Api.DB.ingredientes.find(x => x.nombre === 'Soya').id; return App.C.precioIng(i, U.hoy()); }) - 16 / 55.1155) < 1e-6, 'factura por sacos: el precio por libra sale bien');
+  await A.boton('+ Anotar factura o gasto'); await A.pon('Ingrediente', 'Soya'); await A.chip('Se compró por', 'Sacos o paquetes');
+  ok((await A.modal().locator('.campo', { hasText: 'Cada saco trae' }).locator('input').inputValue()) === '25', 'factura por sacos: recuerda el tamaño de la última compra');
+  await A.chip('Se compró por', 'Galones'); ok(await A.modal().locator('.campo', { hasText: 'Cada galón pesa' }).isVisible() && !(await A.modal().locator('.campo', { hasText: 'Eso es en' }).isVisible()), 'factura por galones: pregunta cuánto pesa el galón');
+  ok((await A.modal().locator('.campo', { hasText: 'Cada galón pesa' }).locator('input').inputValue()) === '', 'factura por galones: no arrastra el tamaño del saco');
+  await A.pon('Cada galón pesa', '11.7'); await A.pon('Cantidad', '55'); await A.pon('Precio', '2.34'); t = await A.modal().innerText(); ok(/Cada galón son\s*11\.7 lb/.test(t) && /Precio por libra\s*B\/\. 0\.200/.test(t) && /Entran al inventario\s*643\.5 lb/.test(t), 'factura por galones: saca las libras y el precio');
+  await A.chip('Se compró por', 'Kilos'); ok(!(await A.modal().locator('.campo', { hasText: 'Cada galón pesa' }).isVisible()) && /Cada kilo son\s*2\.2 lb/.test(await A.modal().innerText()), 'factura por kilos: no pide tamaño y pasa a libras');
+  await A.pie('Cancelar');
   // nada se sale de la pantalla (celular chico)
   await p.setViewportSize({ width: 320, height: 640 });
   for (const id of await p.$$eval('#menu button', b => b.map(x => x.getAttribute('data-s')))) { await A.ir(id); await p.waitForTimeout(120); ok(await A.desborde() <= 0, 'dueño, 320 px: ' + id + ' no se sale'); }

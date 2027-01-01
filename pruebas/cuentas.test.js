@@ -37,6 +37,23 @@ const CORR = [L('L1', 'corrales', 'Lote 1'), L('L2', 'corrales', 'Lote 2')];
   es(C.avisoFactura({ id: 'n', fecha: '2026-03-12', clase: 'ingrediente', ingrediente: 'maiz', unidad: 'qq', precio: 20, monto: 20 }).length, 1, '6 precio raro (más de 20%)');
   es(C.avisoFactura({ id: 'n', fecha: '2026-03-12', clase: 'ingrediente', ingrediente: 'maiz', unidad: 'qq', precio: 16, monto: 16 }).length, 0, '6 precio normal'); }
 
+/* ---- Compras en kilos, sacos, galones y litros: todo pasa a libras ---- */
+{ const C = crearCalc({ ingredientes: ING, facturas: [
+    { id: 'k1', fecha: '2026-01-01', clase: 'ingrediente', ingrediente: 'maiz', cantidad: 100, unidad: 'kg', precio: 0.3, monto: 30 },
+    { id: 'k2', fecha: '2026-01-01', clase: 'ingrediente', ingrediente: 'soya', cantidad: 40, unidad: 'saco:25kg', precio: 16, monto: 640 },
+    { id: 'k3', fecha: '2026-01-01', clase: 'ingrediente', ingrediente: 'paca', cantidad: 10, unidad: 'saco:50lb', precio: 7, monto: 70 },
+    { id: 'k4', fecha: '2026-01-01', clase: 'ingrediente', ingrediente: 'melaza', cantidad: 55, unidad: 'gal:11.7lb', precio: 2.34, monto: 128.7 }] });
+  cerca(C.lbUnidad('qq'), 100, 'unidades: un quintal son 100 lb'); cerca(C.lbUnidad('lb'), 1, 'unidades: libra'); cerca(C.lbUnidad(''), 100, 'unidades: sin unidad vale quintal, como antes');
+  cerca(C.lbUnidad('kg'), 2.20462, 'unidades: un kilo son 2.20462 lb'); cerca(C.lbUnidad('saco:25kg'), 55.1155, 'unidades: saco de 25 kg'); cerca(C.lbUnidad('saco:50lb'), 50, 'unidades: saco de 50 lb');
+  cerca(C.lbUnidad('gal:11.7lb'), 11.7, 'unidades: galón de 11.7 lb'); cerca(C.lbUnidad('lt:3.1lb'), 3.1, 'unidades: litro de 3.1 lb');
+  cerca(C.precioIng('maiz', '2026-01-02'), 0.3 / 2.20462, 'kilos: precio por libra'); cerca(C.precioIng('soya', '2026-01-02'), 16 / 55.1155, 'saco de 25 kg: precio por libra');
+  cerca(C.precioIng('paca', '2026-01-02'), 0.14, 'saco de 50 lb a 7.00: 0.14 la libra'); cerca(C.precioIng('melaza', '2026-01-02'), 0.2, 'galón de 11.7 lb a 2.34: 0.20 la libra');
+  cerca(C.aLibras(100, 'kg'), 220.462, 'kilos: libras que entran al inventario'); cerca(C.aLibras(40, 'saco:25kg'), 2204.62, '40 sacos de 25 kg: libras'); cerca(C.aLibras(55, 'gal:11.7lb'), 643.5, '55 galones: libras');
+  const ev = C.movimientosIng('soya', '2026-01-05').ev; cerca(ev[ev.length - 1].queda, 2204.62, 'sacos: el inventario queda en libras');
+  es([C.unidadTxt('qq', 2), C.unidadTxt('kg', 2), C.unidadTxt('saco:25kg', 40), C.unidadTxt('saco:50lb', 1), C.unidadTxt('gal:11.7lb', 55), C.unidadTxt('lt:3.1lb', 2)], ['qq', 'kg', 'sacos de 25 kg', 'saco de 50 lb', 'gal', 'litros'], 'unidades: cómo se escriben');
+  es(C.avisoFactura({ id: 'n', fecha: '2026-01-03', clase: 'ingrediente', ingrediente: 'paca', unidad: 'saco:50lb', precio: 7.2, monto: 72 }).length, 0, 'saco: precio normal no avisa');
+  es(C.avisoFactura({ id: 'n', fecha: '2026-01-03', clase: 'ingrediente', ingrediente: 'paca', unidad: 'saco:50lb', precio: 14, monto: 140 }).length, 1, 'saco: precio raro sí avisa'); }
+
 /* ---- 5.4, 5.5, 5.6 ---- */
 { const DB = { listas: CORR, ingredientes: ING, dietas: [DIETA], facturas: PRECIOS, animales: animales('a', 50, 'L1', '2026-01-01'),
     raciones: [{ id: 'r1', fecha: '2026-02-01', turno: 'm', dieta: 'R3', corrales: [{ c: 'L1', n: 50 }], forma: 'pct', valor: 40 },

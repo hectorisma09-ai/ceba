@@ -94,7 +94,7 @@
           if (x.clase !== 'ingrediente' || !x.ingrediente) return;
           var p = x.precio; if ((p === null || p === undefined) && x.monto && x.cantidad) p = x.monto / x.cantidad;
           if (p === null || p === undefined) return;
-          (m[x.ingrediente] = m[x.ingrediente] || []).push({ f: x.fecha, lb: x.unidad === 'lb' ? p : p / 100, ref: x.id });
+          (m[x.ingrediente] = m[x.ingrediente] || []).push({ f: x.fecha, lb: p / lbUnidad(x.unidad), ref: x.id });
         });
         Object.keys(m).forEach(function (k) { m[k].sort(function (a, b) { return a.f < b.f ? -1 : a.f > b.f ? 1 : 0; }); });
         return m;
@@ -383,7 +383,27 @@
     };
 
     /* ---------- 5.19 Inventario ---------- */
-    C.aLibras = function (cantidad, unidad) { return U.n0(cantidad) * (unidad === 'lb' ? 1 : 100); };
+    /* Unidades de compra. Además de libra (lb), quintal (qq, 100 lb) y kilo (kg) hay tres que llevan su tamaño escrito:
+       "saco:25kg" = saco o paquete de 25 kilos · "gal:11.7lb" = galón que pesa 11.7 libras · "lt:3.1lb" = litro que pesa 3.1 libras. */
+    C.LB_KILO = 2.20462;
+    var RE_UNIDAD = /^(saco|gal|lt):([0-9.]+)(lb|kg)$/;
+    C.partesUnidad = function (unidad) { var s = RE_UNIDAD.exec(String(unidad || '')); return s && Number(s[2]) > 0 ? { tipo: s[1], de: Number(s[2]), en: s[3] } : null; };
+    /* Libras que trae una unidad de compra. */
+    function lbUnidad(unidad) {
+      var u = String(unidad || ''); if (u === 'lb') return 1; if (u === 'kg') return C.LB_KILO;
+      var s = C.partesUnidad(u); if (s) return s.de * (s.en === 'kg' ? C.LB_KILO : 1);
+      return 100;
+    }
+    C.lbUnidad = lbUnidad;
+    /* Cómo se dice la unidad: "qq", "lb", "kg", "sacos de 25 kg", "gal", "litros". */
+    C.unidadTxt = function (unidad, cuantos) {
+      var u = String(unidad || ''), s = C.partesUnidad(u);
+      if (s && s.tipo === 'saco') return (cuantos === 1 ? 'saco' : 'sacos') + ' de ' + U.corto(s.de, 2) + ' ' + s.en;
+      if (s && s.tipo === 'gal') return 'gal';
+      if (s && s.tipo === 'lt') return cuantos === 1 ? 'litro' : 'litros';
+      return u === 'lb' ? 'lb' : (u === 'kg' ? 'kg' : 'qq');
+    };
+    C.aLibras = function (cantidad, unidad) { return U.n0(cantidad) * lbUnidad(unidad); };
     function usoPorDia() {
       return una('uso', function () {
         var m = {}, fechas = {};
@@ -505,7 +525,7 @@
       var av = [], lim = C.aj('limPrecioPct');
       T('facturas').forEach(function (o) { if (o.id !== f.id && f.proveedor && o.proveedor === f.proveedor && o.fecha === f.fecha && Math.abs(U.n0(o.monto) - U.n0(f.monto)) < 0.005) av.push('Factura repetida: ya hay otra de ' + C.nombre(f.proveedor) + ' del ' + U.fFecha(f.fecha) + ' por ' + U.B(f.monto) + '.'); });
       if (f.clase === 'ingrediente' && f.precio) {
-        var nuevo = f.unidad === 'lb' ? f.precio : f.precio / 100, ant = C.precioIng(f.ingrediente, f.fecha, f.id);
+        var nuevo = f.precio / lbUnidad(f.unidad), ant = C.precioIng(f.ingrediente, f.fecha, f.id);
         if (ant && Math.abs(nuevo - ant) / ant * 100 > lim) av.push('Precio raro: ' + C.nombre(f.ingrediente) + ' estaba a ' + U.B(ant * 100) + ' el quintal y ahora va a ' + U.B(nuevo * 100) + ' (cambia más de ' + lim + '%).');
       }
       if (f.clase === 'producto' && f.precio) {

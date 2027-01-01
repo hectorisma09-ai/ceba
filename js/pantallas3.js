@@ -113,7 +113,7 @@
   App.CLASES = CLASES;
   App.queFactura = function (f) {
     var c = C();
-    if (f.clase === 'ingrediente') return c.nombre(f.ingrediente) + (f.cantidad ? ' · ' + U.corto(f.cantidad, 2) + (f.unidad === 'lb' ? ' lb' : ' qq') + ' a ' + U.B(f.precio) : '');
+    if (f.clase === 'ingrediente') return c.nombre(f.ingrediente) + (f.cantidad ? ' · ' + U.corto(f.cantidad, 2) + ' ' + c.unidadTxt(f.unidad, f.cantidad) + ' a ' + U.B(f.precio) : '');
     if (f.clase === 'producto') return c.nombre(f.producto) + (f.cantidad ? ' · ' + U.corto(f.cantidad, 2) + ' a ' + U.B(f.precio) : '');
     if (f.clase === 'tratamiento') return 'Medicina de tratamientos' + (f.producto ? ' · ' + c.nombre(f.producto) : '') + ' · ' + ((!f.alcance || f.alcance === 'ceba') ? 'toda la ceba' : c.nombre(f.alcance));
     var per = c.periodo(f); return (c.nombre(f.tipoGasto) || 'Gasto general') + ' · del ' + U.fFecha(per[0]) + ' al ' + U.fFecha(per[1]);
@@ -133,16 +133,28 @@
 
   App.editarFactura = function (id, base) {
     var c = C(), x = id ? c.reg('facturas', id) : Object.assign({ id: U.id('f'), fecha: U.hoy(), clase: 'ingrediente', unidad: 'qq' }, base || {}), res = h('div.calc'), ultimo = 'precio';
+    var u0 = c.partesUnidad(x.unidad);   /* una unidad con tamaño ya guardada: "saco:25kg", "gal:11.7lb", "lt:3.1lb" */
     var f = UI.form([{ id: 'clase', t: 'Qué es', tipo: 'chips', opciones: CLASES, valor: x.clase, ancho: true, alCambiar: ver },
       { id: 'fecha', t: 'Fecha', tipo: 'fecha', req: true, valor: x.fecha, alCambiar: calc }, App.campoLista('proveedor', 'Proveedor', 'proveedores', x.proveedor), { id: 'numero', t: 'Número de factura', valor: x.numero },
-      { id: 'ingrediente', t: 'Ingrediente', tipo: 'lista', req: true, valor: x.ingrediente, opciones: function () { return C().activos('ingredientes', x.ingrediente); }, agregar: App.yo.listas ? function () { return App.editarIngrediente(null); } : null, alCambiar: calc },
+      { id: 'ingrediente', t: 'Ingrediente', tipo: 'lista', req: true, valor: x.ingrediente, opciones: function () { return C().activos('ingredientes', x.ingrediente); }, agregar: App.yo.listas ? function () { return App.editarIngrediente(null); } : null, alCambiar: function () { recordar(); calc(); } },
       { id: 'producto', t: 'Producto', tipo: 'lista', valor: x.producto, opciones: function () { return C().activos('productos', x.producto); }, agregar: App.yo.listas ? function () { return App.editarProducto(null); } : null, alCambiar: calc },
-      { id: 'unidad', t: 'Se compró por', tipo: 'chips', opciones: [{ id: 'qq', nombre: 'Quintales' }, { id: 'lb', nombre: 'Libras' }], valor: x.unidad || 'qq', alCambiar: function () { ver(); } },
+      { id: 'unidad', t: 'Se compró por', tipo: 'chips', ancho: true, opciones: [{ id: 'qq', nombre: 'Quintales' }, { id: 'lb', nombre: 'Libras' }, { id: 'kg', nombre: 'Kilos' }, { id: 'saco', nombre: 'Sacos o paquetes' }, { id: 'gal', nombre: 'Galones' }, { id: 'lt', nombre: 'Litros' }], valor: u0 ? u0.tipo : (x.unidad || 'qq'), alCambiar: function () { recordar(); ver(); } },
+      { id: 'sacoDe', t: 'Cada saco trae', tipo: 'num', valor: u0 ? u0.de : null, alCambiar: function () { calc(); } },
+      { id: 'sacoUn', t: 'Eso es en', tipo: 'chips', opciones: [{ id: 'kg', nombre: 'Kilos' }, { id: 'lb', nombre: 'Libras' }], valor: u0 && u0.tipo === 'saco' ? u0.en : 'kg', alCambiar: function () { calc(); } },
       { id: 'cantidad', t: 'Cantidad', tipo: 'num', valor: x.cantidad, alCambiar: function () { cuenta('cantidad'); } }, { id: 'precio', t: 'Precio', tipo: 'dinero', valor: x.precio, alCambiar: function () { cuenta('precio'); } },
       App.campoLista('tipoGasto', 'Tipo de gasto', 'tiposGasto', x.tipoGasto, { req: true }),
       { id: 'alcance', t: 'Para quién fue', tipo: 'lista', sinVacio: true, valor: (!x.alcance || x.alcance === 'ceba') ? 'ceba' : x.alcance, opciones: [{ id: 'ceba', nombre: 'Toda la ceba' }].concat(c.corrales(x.alcance)), alCambiar: calc },
       { id: 'desde', t: 'Período: desde', tipo: 'fecha', valor: x.desde, alCambiar: calc }, { id: 'hasta', t: 'Período: hasta', tipo: 'fecha', valor: x.hasta, alCambiar: calc },
       { id: 'monto', t: 'Monto total (B/.)', tipo: 'dinero', req: true, valor: x.monto, grande: true, alCambiar: function () { cuenta('monto'); } }, { id: 'nota', t: 'Nota', valor: x.nota, ancho: true }]);
+    /* Sacos, galones y litros piden su tamaño: cuánto trae el saco, o cuántas libras pesa el galón o el litro. */
+    var TAM = { saco: 'Cada saco trae', gal: 'Cada galón pesa (libras)', lt: 'Cada litro pesa (libras)' };
+    /* Pone el tamaño de la última compra de ese ingrediente en esa misma unidad, para no escribirlo cada vez. */
+    function recordar() {
+      var un = f.c.unidad.get(), ing = f.c.ingrediente.get(), ult = null; if (!TAM[un]) return;
+      if (ing) DB('facturas').forEach(function (o) { var pu = o.id !== x.id && o.clase === 'ingrediente' && o.ingrediente === ing ? C().partesUnidad(o.unidad) : null; if (pu && pu.tipo === un && (!ult || o.fecha >= ult.f)) ult = { f: o.fecha, de: pu.de, en: pu.en }; });
+      if (u0 && u0.tipo === un && ing === x.ingrediente) ult = { de: u0.de, en: u0.en };
+      f.c.sacoDe.set(ult ? ult.de : null); if (un === 'saco' && ult) f.c.sacoUn.set(ult.en);
+    }
     function cuenta(cual) {
       var cl = f.c.clase.get(); if (cl === 'ingrediente' || cl === 'producto') {
         var q = f.c.cantidad.get(), p = f.c.precio.get(), mo = f.c.monto.get(); if (cual !== 'cantidad') ultimo = cual;
@@ -152,21 +164,28 @@
       calc();
     }
     function ver() {
-      var cl = f.c.clase.get(), lb = f.c.unidad.get() === 'lb';
-      f.c.ingrediente.ver(cl === 'ingrediente'); f.c.unidad.ver(cl === 'ingrediente'); f.c.producto.ver(cl === 'producto' || cl === 'tratamiento'); f.c.cantidad.ver(cl === 'ingrediente' || cl === 'producto'); f.c.precio.ver(cl === 'ingrediente' || cl === 'producto');
+      var cl = f.c.clase.get(), un = f.c.unidad.get(), conTam = cl === 'ingrediente' && !!TAM[un];
+      var CANT = { qq: 'Cantidad (quintales)', lb: 'Cantidad (libras)', kg: 'Cantidad (kilos)', saco: 'Cantidad (sacos)', gal: 'Cantidad (galones)', lt: 'Cantidad (litros)' }, PREC = { qq: 'Precio por quintal (B/.)', lb: 'Precio por libra (B/.)', kg: 'Precio por kilo (B/.)', saco: 'Precio de cada saco (B/.)', gal: 'Precio por galón (B/.)', lt: 'Precio por litro (B/.)' };
+      f.c.ingrediente.ver(cl === 'ingrediente'); f.c.unidad.ver(cl === 'ingrediente'); f.c.sacoDe.ver(conTam); f.c.sacoUn.ver(conTam && un === 'saco'); f.c.sacoDe.spec.req = conTam; if (conTam) rot(f.c.sacoDe, TAM[un]); f.c.producto.ver(cl === 'producto' || cl === 'tratamiento'); f.c.cantidad.ver(cl === 'ingrediente' || cl === 'producto'); f.c.precio.ver(cl === 'ingrediente' || cl === 'producto');
       f.c.tipoGasto.ver(cl === 'general'); f.c.desde.ver(cl === 'general'); f.c.hasta.ver(cl === 'general'); f.c.alcance.ver(cl === 'tratamiento');
-      rot(f.c.cantidad, cl === 'producto' ? 'Cantidad (frascos o unidades)' : (lb ? 'Cantidad (libras)' : 'Cantidad (quintales)')); rot(f.c.precio, cl === 'producto' ? 'Precio de cada uno (B/.)' : (lb ? 'Precio por libra (B/.)' : 'Precio por quintal (B/.)'));
+      rot(f.c.cantidad, cl === 'producto' ? 'Cantidad (frascos o unidades)' : (CANT[un] || CANT.qq)); rot(f.c.precio, cl === 'producto' ? 'Precio de cada uno (B/.)' : (PREC[un] || PREC.qq));
       rot(f.c.producto, cl === 'tratamiento' ? 'Producto (si quiere anotarlo)' : 'Producto'); f.c.producto.spec.req = cl === 'producto';
       calc();
     }
     function armar() {
       var v = {}; Object.keys(f.c).forEach(function (k) { v[k] = f.c[k].oculto ? null : f.c[k].get(); });
-      return { id: x.id, fecha: v.fecha, proveedor: v.proveedor || '', numero: v.numero || '', clase: v.clase, monto: v.monto, ingrediente: v.ingrediente || '', producto: v.producto || '', cantidad: v.cantidad, unidad: v.clase === 'ingrediente' ? v.unidad : '', precio: v.precio,
+      return { id: x.id, fecha: v.fecha, proveedor: v.proveedor || '', numero: v.numero || '', clase: v.clase, monto: v.monto, ingrediente: v.ingrediente || '', producto: v.producto || '', cantidad: v.cantidad, unidad: v.clase !== 'ingrediente' ? '' : (TAM[v.unidad] ? (v.sacoDe > 0 ? v.unidad + ':' + v.sacoDe + (v.unidad === 'saco' ? v.sacoUn : 'lb') : v.unidad) : v.unidad), precio: v.precio,
         alcance: v.clase === 'tratamiento' ? v.alcance : '', tipoGasto: v.tipoGasto || '', desde: v.desde || '', hasta: v.hasta || '', nota: v.nota || '' };
     }
     function calc() {
       if (!f) return; var o = armar(), cc = C(); res.innerHTML = ''; if (!U.fechaOk(o.fecha)) return;
-      if (o.clase === 'ingrediente') { var pl = o.precio === null ? null : (o.unidad === 'lb' ? o.precio : o.precio / 100); res.appendChild(h('span', pl === null ? 'Con la cantidad y el precio, el programa saca el monto.' : ['Precio por libra ', h('b', U.B3(pl)), ' · desde el ' + U.fFecha(o.fecha) + ' las raciones usan este precio.'])); if (o.cantidad) res.appendChild(h('span', 'Entran al inventario ', h('b', U.lb(cc.aLibras(o.cantidad, o.unidad)) + ' lb'))); }
+      if (o.clase === 'ingrediente') {
+        if (TAM[o.unidad]) { res.appendChild(h('span', o.unidad === 'saco' ? 'Escriba cuánto trae cada saco para sacar la cuenta.' : 'El programa lleva la comida en libras. Escriba cuántas libras pesa cada ' + (o.unidad === 'gal' ? 'galón' : 'litro') + ' de este ingrediente. La melaza pesa unas ' + (o.unidad === 'gal' ? '11.7 libras por galón.' : '3.1 libras por litro.'))); return; }
+        var porUn = cc.lbUnidad(o.unidad), pl = o.precio === null ? null : o.precio / porUn, otra = o.unidad !== 'qq' && o.unidad !== 'lb', pu = cc.partesUnidad(o.unidad);
+        if (otra) res.appendChild(h('span', !pu ? 'Cada kilo son ' : (pu.tipo === 'saco' ? 'Cada saco son ' : (pu.tipo === 'gal' ? 'Cada galón son ' : 'Cada litro son ')), h('b', U.lb(porUn) + ' lb')));
+        res.appendChild(h('span', pl === null ? 'Con la cantidad y el precio, el programa saca el monto.' : ['Precio por libra ', h('b', U.B3(pl)), otra ? [' · por quintal ', h('b', U.B(pl * 100))] : null, ' · desde el ' + U.fFecha(o.fecha) + ' las raciones usan este precio.']));
+        if (o.cantidad) res.appendChild(h('span', 'Entran al inventario ', h('b', U.lb(cc.aLibras(o.cantidad, o.unidad)) + ' lb'), otra ? ' (' + U.corto(cc.aLibras(o.cantidad, o.unidad) / 100, 2) + ' qq)' : null));
+      }
       else if (o.clase === 'producto') { var pr = cc.reg('productos', o.producto); res.appendChild(h('span', (pr && pr.dosis && o.precio !== null) ? ['Cada dosis sale a ', h('b', U.B(o.precio / pr.dosis)), '. Se le carga al animal cuando se le aplica el paquete.'] : 'Esta factura pone el precio del producto. Al animal se le carga cuando se le aplica el paquete.')); }
       else if (o.clase === 'tratamiento') { var ids = o.alcance === 'ceba' ? cc.enCeba(o.fecha) : cc.enCorral(o.alcance, o.fecha); res.appendChild(h('span' + (ids.length ? '' : '.alerta'), ids.length ? ['Se reparte en partes iguales entre los ', h('b', ids.length), ' animales que había ese día', o.monto ? [': ', h('b', U.B(o.monto / ids.length)), ' a cada uno.'] : '.'] : 'Ese día no había animales anotados ahí. Quedará en los avisos.')); }
       else { var per = cc.periodo(o); res.appendChild(h('span', 'Se reparte entre los animales según los días que estuvo cada uno, del ', h('b', U.fFecha(per[0])), ' al ', h('b', U.fFecha(per[1])), (!o.desde && !o.hasta) ? ' (el mes de la fecha).' : '.')); }
@@ -174,8 +193,9 @@
     ver();
     function guardar(m, otro) {
       if (!f.leer()) return; var o = armar();
+      if (TAM[o.unidad]) { f.c.sacoDe.marca(); UI.toast('Falta llenar: ' + TAM[o.unidad].toLowerCase(), 'mal'); return; }
       if (o.clase === 'general' && o.desde && o.hasta && o.hasta < o.desde) { UI.toast('El período termina antes de empezar.', 'mal'); return; }
-      App.guardarConAvisos(C().avisoFactura(o), [{ t: 'facturas', o: o }]).then(function (si) { if (!si) return; m.cerrar(); if (otro) App.editarFactura(null, { fecha: o.fecha, proveedor: o.proveedor, numero: o.numero, clase: o.clase, unidad: o.unidad || 'qq' }); });
+      App.guardarConAvisos(C().avisoFactura(o), [{ t: 'facturas', o: o }]).then(function (si) { if (!si) return; m.cerrar(); if (otro) App.editarFactura(null, { fecha: o.fecha, proveedor: o.proveedor, numero: o.numero, clase: o.clase, unidad: (C().partesUnidad(o.unidad) || {}).tipo || o.unidad || 'qq' }); });
     }
     var bot = App.botonesReg('facturas', id ? x : null, function (m) { guardar(m, false); });
     if (!id) bot.splice(2, 0, { texto: 'Guardar y anotar otro renglón', clase: 'maiz', accion: function (m) { guardar(m, true); } });
@@ -205,9 +225,9 @@
   App.editarInventario = function (id, base) {
     var c = C(), x = id ? c.reg('inventario', id) : Object.assign({ id: U.id('i'), fecha: U.hoy(), tipo: 'conteo', ingrediente: '' }, base || {}), ini = x.tipo === 'inicial', res = h('div.calc');
     var f = UI.form([{ id: 'fecha', t: 'Fecha', tipo: 'fecha', req: true, valor: x.fecha, alCambiar: calc }, { id: 'ingrediente', t: 'Ingrediente', tipo: 'lista', req: true, valor: x.ingrediente, opciones: c.activos('ingredientes', x.ingrediente), alCambiar: calc },
-      { id: 'unidad', t: 'Lo va a escribir en', tipo: 'chips', opciones: [{ id: 'lb', nombre: 'Libras' }, { id: 'qq', nombre: 'Quintales' }], valor: 'lb', alCambiar: function (v) { rot(f.c.cant, v === 'qq' ? 'Quintales que hay' : 'Libras que hay'); calc(); } },
+      { id: 'unidad', t: 'Lo va a escribir en', tipo: 'chips', opciones: [{ id: 'lb', nombre: 'Libras' }, { id: 'qq', nombre: 'Quintales' }, { id: 'kg', nombre: 'Kilos' }], valor: 'lb', ancho: true, alCambiar: function (v) { rot(f.c.cant, v === 'qq' ? 'Quintales que hay' : (v === 'kg' ? 'Kilos que hay' : 'Libras que hay')); calc(); } },
       { id: 'cant', t: 'Libras que hay', tipo: 'num', req: true, valor: x.libras, grande: true, alCambiar: calc }, ini ? { id: 'precio', t: 'Precio por quintal (B/.)', tipo: 'dinero', valor: x.precio, ayuda: 'El precio con que arranca este ingrediente.' } : null, { id: 'nota', t: 'Nota', valor: x.nota, ancho: true }]);
-    function libras() { var v = f.c.cant.get(); return v === null ? null : (f.c.unidad.get() === 'qq' ? v * 100 : v); }
+    function libras() { var v = f.c.cant.get(); return v === null ? null : v * C().lbUnidad(f.c.unidad.get()); }
     function calc() {
       if (!f) return; res.innerHTML = ''; var ing = f.c.ingrediente.get(), fe = f.c.fecha.get(), lb = libras(); if (!ing || !U.fechaOk(fe)) { res.textContent = ini ? 'Lo que había el día que empezó a usar el programa.' : 'Escoja el ingrediente y escriba lo que contó.'; return; }
       if (ini) { res.textContent = 'Desde ese día el inventario arranca en esta cantidad.'; return; }
